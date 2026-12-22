@@ -273,6 +273,8 @@ function wireLogin() {
       $("#signupForm").classList.add("hidden");
       $("#loginForm").classList.remove("hidden");
       $("#signupHint").classList.remove("hidden");
+      /* New accounts are always User accounts, so sign in from that tab. */
+      $$("#roleTabs .role-tab").forEach((t) => t.classList.toggle("active", t.dataset.role === "User"));
       $("#loginUser").value = data.username;
     } catch (err) {
       setFieldError("signupError", err.message);
@@ -344,6 +346,8 @@ function startClock() {
 $("#refreshBtn").addEventListener("click", () => { if (REFRESH) REFRESH(); toast("Refreshed", "info"); });
 $("#logoutBtn").addEventListener("click", () => {
   SESSION = null; sessionStorage.removeItem("wx_session");
+  destroyLiveMap();
+  $("#loginPass").value = "";
   $("#appView").classList.add("hidden"); $("#loginView").classList.remove("hidden");
 });
 
@@ -770,7 +774,7 @@ VIEWS.livemap = async () => {
       if (p.amenity) rows.push(`<tr><td>Amenity</td><td>${esc(p.amenity)}</td></tr>`);
       if (p.operator) rows.push(`<tr><td>Operator</td><td>${esc(p.operator)}</td></tr>`);
       if (p.osm_id) rows.push(`<tr><td>OSM ID</td><td>way/${esc(p.osm_id)}</td></tr>`);
-      if (nm) layer.bindTooltip(nm, { sticky: true, direction: "top" });
+      if (nm) layer.bindTooltip(esc(nm), { sticky: true, direction: "top" });
       if (rows.length) layer.bindPopup(`<h4>${esc(p.name || "Building")}</h4><table>${rows.join("")}</table>`);
     },
   }).addTo(map);
@@ -796,7 +800,7 @@ VIEWS.livemap = async () => {
     const n = nodes[name];
     if (n.lat == null || n.lng == null) continue;
     const m = L.marker([n.lat, n.lng], { icon: nodeIcon(n.source === "manual"), title: name }).addTo(nodeLayer);
-    m.bindTooltip(`${name} · ${n.source === "manual" ? "manually placed" : "OpenStreetMap"}`, { direction: "top", offset: [0, -8] });
+    m.bindTooltip(`${esc(name)} · ${n.source === "manual" ? "manually placed" : "OpenStreetMap"}`, { direction: "top", offset: [0, -8] });
     m.bindPopup(`<h4>${esc(name)}</h4><table>
       <tr><td>Source</td><td>${esc(n.source || "OpenStreetMap")}</td></tr>
       <tr><td>Coordinates</td><td>${n.lat.toFixed(6)}, ${n.lng.toFixed(6)}</td></tr>
@@ -809,7 +813,7 @@ VIEWS.livemap = async () => {
     const c = coordOf(b.location);
     if (!c) return;
     const m = L.marker(c, { icon: binIcon(b, false) }).addTo(map);
-    m.bindTooltip(`${b.id} · ${b.location} · ${Number(b.fill).toFixed(0)}%`, { direction: "top", offset: [0, -14] });
+    m.bindTooltip(`${esc(b.id)} · ${esc(b.location)} · ${Number(b.fill).toFixed(0)}%`, { direction: "top", offset: [0, -14] });
     m.on("click", () => {
       const isCol = collected.has(b.id);
       $("#lmSelected").innerHTML = `<h3>Bin ${esc(b.id)} ${isCol ? '<span class="badge Completed">collected</span>' : badge(b.status)}</h3>
@@ -1452,7 +1456,9 @@ VIEWS.searchsort = async () => {
     </div>
     <div class="card" id="ssOut"><h3>Result</h3><div class="empty">Choose a sort key or search for a bin.</div></div>`;
   $("#sGo").addEventListener("click", async () => {
-    const r = await api(`/api/bins/sort?key=${$("#sKey").value}&desc=${$("#sDir").value}`);
+    let r;
+    try { r = await api(`/api/bins/sort?key=${$("#sKey").value}&desc=${$("#sDir").value}`); }
+    catch (e) { return toast(e.message, "error"); }
     $("#ssOut").innerHTML = `<h3>Sorted Bins <span class="sub">by ${esc(r.key)} · ${r.descending ? "descending" : "ascending"}</span></h3>
       <div class="table-wrap"><table><thead><tr><th>#</th><th>ID</th><th>Location</th><th>Fill</th><th>Rate</th><th>Priority</th><th>Status</th></tr></thead><tbody>
       ${r.bins.map((b, i) => `<tr><td class="mono">${i + 1}</td><td><b>${esc(b.id)}</b></td><td>${esc(b.location)}</td><td class="mono">${Number(b.fill).toFixed(0)}%</td><td class="mono">${Number(b.rate).toFixed(1)}</td><td class="mono">${b.priorityText}</td><td>${badge(b.status)}</td></tr>`).join("")}
@@ -1538,6 +1544,7 @@ VIEWS.overview = async () => {
       <div class="graph-wrap">${graphSVG(graph.nodes, graph.edges, {})}</div>
     </div>`;
   wireRequestRows(users.users.filter((u) => u.role === "Driver"));
+  wireBinRows();
 };
 async function queueNames() {
   const s = await api("/api/state");
