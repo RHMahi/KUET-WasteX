@@ -76,30 +76,31 @@ public:
         adjList.push_back(vector<Edge>());
         return newIndex;
     }
-    void addEdge(string from,string to,double weight)
+    bool addEdge(string from,string to,double weight)
     {
         int u=getIndex(from);
         int v=getIndex(to);
         if(u==-1 || v==-1)
         {
             PrintError("Location not found for road "+from+" - "+to);
-            return ;
+            return false;
         }
         if(u==v)
         {
             PrintError("A location cannot connect to itself.");
-            return ;
+            return false;
         }
         for(int i=0;i<(int)adjList[u].size();i++)
         {
             if(adjList[u][i].destination==v)
             {
                 PrintError("Road already exists between "+from+" and "+to+".");
-                return ;
+                return false;
             }
         }
         adjList[u].push_back(Edge(v,weight));
         adjList[v].push_back(Edge(u,weight));
+        return true;
     }
     void clearEdges()
     {

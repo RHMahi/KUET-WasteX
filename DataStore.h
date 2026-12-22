@@ -181,7 +181,7 @@ public:
         for(int i=0;i<(int)data.queue.size();i++)
             out<<clean(data.queue[i].binId)<<"\n";
         out.close();
-        return true;
+        return !out.fail();
     }
     static bool load(AppData& data)
     {
@@ -189,8 +189,18 @@ public:
         if(!in)
             return false;
         string line;
-        if(!getline(in,line) || line!="WASTEX_DATA_V1")
+        bool hasText=(bool)getline(in,line);
+        // Notepad may save the file with a BOM, which would hide the header line.
+        if(line.compare(0,3,"\xEF\xBB\xBF")==0)
+            line.erase(0,3);
+        if(!hasText || line!="WASTEX_DATA_V1")
+        {
+            in.close();
+            // Unknown format: keep a copy before the defaults replace it.
+            if(hasText)
+                CopyFileA(filePath().c_str(),(filePath()+".bak").c_str(),FALSE);
             return false;
+        }
         data.bins.clear();
         data.users.clear();
         data.requests.clear();

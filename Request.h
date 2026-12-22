@@ -32,6 +32,10 @@ public:
             text[i]=toupper(text[i]);
         return text;
     }
+    bool isActive()
+    {
+        return status=="Pending" || status=="Assigned";
+    }
     void display()
     {
         cout<<"Request ID       : "<<requestId<<endl;
@@ -110,16 +114,31 @@ public:
         }
         return NULL;
     }
-    Request*findByBin(string binId)
+    Request*findActiveByBin(string binId)
     {
         RequestNode*temp=head;
         while(temp!=NULL)
         {
-            if(temp->data.binId==binId)
+            if(temp->data.binId==binId && temp->data.isActive())
                 return &(temp->data);
             temp=temp->next;
         }
         return NULL;
+    }
+    // The open request for a bin if there is one, otherwise its latest request.
+    Request*findByBin(string binId)
+    {
+        Request*found=findActiveByBin(binId);
+        if(found!=NULL)
+            return found;
+        RequestNode*temp=head;
+        while(temp!=NULL)
+        {
+            if(temp->data.binId==binId)
+                found=&(temp->data);
+            temp=temp->next;
+        }
+        return found;
     }
     bool cancelRequest(string requestId)
     {
@@ -140,18 +159,18 @@ public:
     }
     bool completeByBin(string binId)
     {
+        bool done=false;
         RequestNode*temp=head;
         while(temp!=NULL)
         {
-            if(temp->data.binId==binId &&
-               (temp->data.status=="Pending" || temp->data.status=="Assigned"))
+            if(temp->data.binId==binId && temp->data.isActive())
             {
                 temp->data.status="Completed";
-                return true;
+                done=true;
             }
             temp=temp->next;
         }
-        return false;
+        return done;
     }
     int countByStatus(string status)
     {
