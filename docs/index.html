@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KUET WasteX: Waste Collection Project for the KUET Campus</title>
+  <meta name="description" content="KUET WasteX is a student project from KUET, Khulna. It ranks campus bins by how urgent they are and routes the collection truck by the shortest road. See how it works and open the live app.">
+  <meta name="robots" content="max-image-preview:large">
+  <link rel="canonical" href="https://rhmahi.github.io/KUET-WasteX/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="KUET WasteX">
+  <meta property="og:title" content="KUET WasteX: Waste Collection Project for the KUET Campus">
+  <meta property="og:description" content="Ranks campus bins by urgency and routes the truck by the shortest road.">
+  <meta property="og:url" content="https://rhmahi.github.io/KUET-WasteX/">
+  <meta property="og:image" content="https://rhmahi.github.io/KUET-WasteX/img/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="KUET WasteX logo over a photo of the KUET campus">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="KUET WasteX: Waste Collection Project for the KUET Campus">
+  <meta name="twitter:description" content="Ranks campus bins by urgency and routes the truck by the shortest road.">
+  <meta name="twitter:image" content="https://rhmahi.github.io/KUET-WasteX/img/og-image.jpg">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "KUET WasteX",
+    "alternateName": ["KUET_WasteX", "WasteX"],
+    "url": "https://kuet-wastex.onrender.com/",
+    "mainEntityOfPage": "https://rhmahi.github.io/KUET-WasteX/",
+    "description": "Waste collection system for the KUET campus with bin priorities, shortest routes and a live map.",
+    "image": "https://rhmahi.github.io/KUET-WasteX/img/og-image.jpg",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BDT" },
+    "sameAs": "https://github.com/RHMahi/KUET-WasteX"
+  }
+  </script>
+  <link rel="icon" type="image/png" sizes="192x192" href="img/favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="img/logo.png" alt="" width="54" height="43"> KUET WasteX</a>
+      <a href="https://github.com/RHMahi/KUET-WasteX">Source code</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap intro">
+      <h1>KUET WasteX sends the truck to the most urgent bin first</h1>
+      <p class="lede">It is a waste collection system for the Khulna University of Engineering &amp; Technology campus, built as a student coursework project. It covers 15 campus locations and the 29 roads between them.</p>
+      <p><a class="button" href="https://kuet-wastex.onrender.com/">Open the live app</a></p>
+      <p class="note">The app sleeps when nobody is using it, so the first load can take about a minute. Demo logins are on its sign-in card.</p>
+      <figure>
+        <img src="img/live-map.jpg" alt="Map of the KUET campus with coloured bin markers, the truck and its planned route" width="1200" height="773">
+        <figcaption>The live map. Marker colours show how full each bin is, and the green line is the planned route.</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap pair">
+      <div>
+        <h2>How it decides which bin is next</h2>
+        <p>Every bin has a fill level and a rate at which it fills up. The two are combined into one priority number:</p>
+        <p class="formula">fill × 0.6 + fill rate × 0.4</p>
+        <p>The bin with the highest number is collected first. A bin at 90% or more is marked critical.</p>
+      </div>
+      <img src="img/priority-list.jpg" alt="List of campus bins sorted by collection priority, starting with S.S.H at 95 percent" width="900" height="900" loading="lazy">
+    </section>
+
+    <section class="wrap pair flip">
+      <div>
+        <h2>How it finds the way</h2>
+        <p>The campus is stored as a weighted graph. Dijkstra's algorithm gives the shortest road from the truck to the next bin, and again for the bin after that, until the round is done and the truck returns to where it started.</p>
+        <p>On the map, the same method runs over real OpenStreetMap roads.</p>
+      </div>
+      <img src="img/shortest-route.jpg" alt="Campus road graph with the shortest route from Cafeteria to IT Park highlighted" width="900" height="533" loading="lazy">
+    </section>
+
+    <section class="wrap">
+      <h2>Who uses it</h2>
+      <dl class="roles">
+        <div><dt>Admins</dt><dd>manage bins, accounts and pickup requests, and assign drivers.</dd></div>
+        <div><dt>Users</dt><dd>find the nearest bin, report a full one and track their request.</dd></div>
+        <div><dt>Drivers</dt><dd>see their assigned pickups and run a full collection round.</dd></div>
+      </dl>
+    </section>
+
+    <section class="wrap">
+      <h2>What it is built with</h2>
+      <p>There are two programs that share one data file. The first is a C++17 console app with its own linked list, stack, queue, heap, binary search tree and graph. The second is a web dashboard running on plain Node.js, with Leaflet for the map.</p>
+      <p>The truck on the map is a simulation, and no GPS device is connected. The full code, setup steps and more screenshots are in the <a href="https://github.com/RHMahi/KUET-WasteX">GitHub repository</a>.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p><a href="https://kuet-wastex.onrender.com/">Live app</a> · <a href="https://github.com/RHMahi/KUET-WasteX">GitHub</a></p>
+    <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</p>
+  </footer>
+</body>
+</html>
