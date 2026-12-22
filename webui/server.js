@@ -3,6 +3,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const D = require("./data.js");
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
@@ -42,23 +43,51 @@ function withProfile(u, profiles) {
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                      */
 /* ------------------------------------------------------------------ */
+function acceptsGzip(req) {
+  return /\bgzip\b/.test((req && req.headers["accept-encoding"]) || "");
+}
 function json(res, code, obj) {
   const body = JSON.stringify(obj);
-  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Vary": "Accept-Encoding" };
+  /* The buildings GeoJSON is about 500 KB, so large answers go out compressed. */
+  if (body.length > 1024 && acceptsGzip(res.req)) {
+    return zlib.gzip(body, (err, buf) => {
+      if (err) { res.writeHead(code, headers); return res.end(body); }
+      res.writeHead(code, Object.assign({ "Content-Encoding": "gzip" }, headers));
+      res.end(buf);
+    });
+  }
+  res.writeHead(code, headers);
   res.end(body);
 }
 function ok(res, obj) { json(res, 200, Object.assign({ ok: true }, obj || {})); }
 function fail(res, message, code) { json(res, code || 400, { ok: false, error: message }); }
 
 function readBody(req) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let raw = "";
+    /* Decode as a stream, otherwise a Bangla letter split across chunks breaks. */
+    req.setEncoding("utf8");
+    req.on("error", reject);
+    req.on("close", () => reject(new Error("Request closed before the body was read.")));
     req.on("data", (c) => { raw += c; if (raw.length > 1e6) req.destroy(); });
     req.on("end", () => {
       if (!raw) return resolve({});
-      try { resolve(JSON.parse(raw)); } catch (e) { resolve({}); }
+      try {
+        const body = JSON.parse(raw);
+        resolve(body && typeof body === "object" ? body : {});
+      } catch (e) { resolve({}); }
     });
   });
+}
+
+/* Trimmed text in the form it will have after a save and reload. */
+function text(v) { return D.clean(v).trim(); }
+
+/* Returns the number, or null when it is not a number inside the range. */
+function numberIn(v, min, max) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
 const MIME = {
@@ -80,15 +109,38 @@ const MIME = {
   ".woff2": "font/woff2",
 };
 
-function serveStatic(res, urlPath) {
-  let rel = decodeURIComponent(urlPath.split("?")[0]);
+const COMPRESSIBLE = new Set([".html", ".css", ".js", ".json", ".svg", ".xml", ".txt"]);
+
+function serveStatic(req, res, pathname) {
+  let rel;
+  try { rel = decodeURIComponent(pathname); } catch (e) { return fail(res, "Bad request", 400); }
+  if (rel.includes("\0")) return fail(res, "Bad request", 400);
   if (rel === "/" || rel === "") rel = "/index.html";
   const filePath = path.join(PUBLIC_DIR, path.normalize(rel).replace(/^(\.\.[\\/])+/, ""));
-  if (!filePath.startsWith(PUBLIC_DIR)) return fail(res, "Forbidden", 403);
-  fs.readFile(filePath, (err, buf) => {
-    if (err) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
-    res.writeHead(200, { "Content-Type": MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream" });
-    res.end(buf);
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep)) return fail(res, "Forbidden", 403);
+  const notFound = () => { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("Not found"); };
+  fs.stat(filePath, (statErr, st) => {
+    if (statErr || !st.isFile()) return notFound();
+    const type = MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream";
+    const etag = 'W/"' + st.size.toString(16) + "-" + Math.floor(st.mtimeMs).toString(16) + '"';
+    const headers = {
+      "Content-Type": type,
+      "ETag": etag,
+      /* Images rarely change. Pages, scripts and styles are revalidated every time. */
+      "Cache-Control": type.startsWith("image/") ? "public, max-age=604800" : "no-cache",
+    };
+    if (req.headers["if-none-match"] === etag) { res.writeHead(304, headers); return res.end(); }
+    fs.readFile(filePath, (err, buf) => {
+      if (err) return notFound();
+      if (!COMPRESSIBLE.has(path.extname(filePath).toLowerCase())) { res.writeHead(200, headers); return res.end(buf); }
+      headers["Vary"] = "Accept-Encoding";
+      if (!acceptsGzip(req)) { res.writeHead(200, headers); return res.end(buf); }
+      zlib.gzip(buf, (zipErr, zipped) => {
+        if (!zipErr) headers["Content-Encoding"] = "gzip";
+        res.writeHead(200, headers);
+        res.end(zipErr ? buf : zipped);
+      });
+    });
   });
 }
 
@@ -116,19 +168,20 @@ function statePayload(data) {
 /* Router                                                             */
 /* ------------------------------------------------------------------ */
 async function route(req, res) {
-  const u = new URL(req.url, "http://localhost");
+  let u;
+  try { u = new URL("http://localhost" + req.url); } catch (e) { return fail(res, "Bad request", 400); }
   const p = u.pathname;
   const q = u.searchParams;
   const method = req.method.toUpperCase();
 
-  if (!p.startsWith("/api/")) return serveStatic(res, req.url);
+  if (!p.startsWith("/api/")) return serveStatic(req, res, p);
 
   try {
     /* ---------------- Auth ---------------- */
     if (p === "/api/login" && method === "POST") {
       const b = await readBody(req);
       const data = D.load();
-      const user = data.users.find((x) => x.username === b.username);
+      const user = data.users.find((x) => x.username === text(b.username));
       if (!user || !D.verifyPassword(b.password || "", user.password)) return fail(res, "Invalid username or password.");
       if (b.role && user.role !== b.role) return fail(res, "This account is not a " + b.role + " account.");
       return ok(res, { user: withProfile(user, loadProfiles()) });
@@ -136,6 +189,8 @@ async function route(req, res) {
     if (p === "/api/signup" && method === "POST") {
       const b = await readBody(req);
       const data = D.load();
+      b.username = text(b.username);
+      b.name = text(b.name);
       if (!b.username || !b.password || !b.name) return fail(res, "Username, password and full name are required.");
       if (!b.studentId || !b.department || !b.batch || !b.year || !b.semester)
         return fail(res, "Student ID, department, batch, year and semester are required.");
@@ -163,10 +218,15 @@ async function route(req, res) {
     if (p === "/api/bins" && method === "POST") {
       const b = await readBody(req);
       const data = D.load();
+      b.id = text(b.id);
       if (!b.id) return fail(res, "Bin ID is required.");
       if (data.bins.some((x) => x.id === b.id)) return fail(res, "A bin with this ID already exists.");
+      const fill = numberIn(b.fill === undefined ? 0 : b.fill, 0, 100);
+      const rate = numberIn(b.rate === undefined ? 0 : b.rate, 0, Infinity);
+      if (fill === null) return fail(res, "Fill level must be between 0 and 100.");
+      if (rate === null) return fail(res, "Fill rate must be 0 or more.");
       const known = D.NODE_ORDER.includes(b.location);
-      data.bins.push({ id: b.id, location: b.location || "Unknown", fill: Number(b.fill) || 0, rate: Number(b.rate) || 0 });
+      data.bins.push({ id: b.id, location: text(b.location) || "Unknown", fill, rate });
       D.save(data);
       return ok(res, { bins: binViewList(data), warning: known ? null : "'" + b.location + "' is not a known campus location." });
     }
@@ -176,8 +236,12 @@ async function route(req, res) {
       const data = D.load();
       const bin = data.bins.find((x) => x.id === id);
       if (!bin) return fail(res, "Bin not found.");
-      if (b.fill !== undefined) bin.fill = Number(b.fill) || 0;
-      if (b.rate !== undefined) bin.rate = Number(b.rate) || 0;
+      const fill = numberIn(b.fill === undefined ? bin.fill : b.fill, 0, 100);
+      const rate = numberIn(b.rate === undefined ? bin.rate : b.rate, 0, Infinity);
+      if (fill === null) return fail(res, "Fill level must be between 0 and 100.");
+      if (rate === null) return fail(res, "Fill rate must be 0 or more.");
+      bin.fill = fill;
+      bin.rate = rate;
       D.updateStatus(bin); D.calcPriority(bin);
       D.save(data);
       return ok(res, { bins: binViewList(data) });
@@ -225,6 +289,8 @@ async function route(req, res) {
     if (p === "/api/users" && method === "POST") {
       const b = await readBody(req);
       const data = D.load();
+      b.username = text(b.username);
+      b.name = text(b.name);
       if (!b.username || !b.password || !b.name) return fail(res, "Username, password and full name are required.");
       if (data.users.some((x) => x.username === b.username)) return fail(res, "Username already exists.");
       const role = ["Admin", "Driver", "User"].includes(b.role) ? b.role : "User";
@@ -233,8 +299,8 @@ async function route(req, res) {
       if (role === "User") {
         const profiles = loadProfiles();
         profiles[b.username] = {
-          studentId: (b.studentId || "").trim(), department: (b.department || "").trim(),
-          batch: (b.batch || "").trim(), year: (b.year || "").trim(), semester: (b.semester || "").trim(),
+          studentId: text(b.studentId), department: text(b.department),
+          batch: text(b.batch), year: text(b.year), semester: text(b.semester),
         };
         saveProfiles(profiles);
       }
@@ -260,7 +326,7 @@ async function route(req, res) {
     }
     if (p === "/api/requests/active" && method === "GET") {
       const data = D.load();
-      return ok(res, { requests: data.requests.filter((r) => r.status === "Pending" || r.status === "Assigned") });
+      return ok(res, { requests: data.requests.filter(D.isActive) });
     }
     if (p === "/api/requests" && method === "POST") {
       const b = await readBody(req);
@@ -276,6 +342,7 @@ async function route(req, res) {
       const data = D.load();
       const existing = D.findRequest(data, id);
       if (!existing) return fail(res, "Request not found.");
+      if (!D.isActive(existing)) return fail(res, "Request " + id + " is already " + existing.status.toLowerCase() + ".");
       const driver = data.users.find((x) => x.username === b.driver && x.role === "Driver");
       if (!driver) return fail(res, "Invalid driver.");
       existing.assignedDriver = b.driver; existing.status = "Assigned";
@@ -287,7 +354,9 @@ async function route(req, res) {
       const data = D.load();
       const existing = D.findRequest(data, id);
       if (!existing) return fail(res, "Request not found.");
+      if (!D.isActive(existing)) return fail(res, "Request " + id + " is already " + existing.status.toLowerCase() + ".");
       existing.status = "Cancelled";
+      D.removeOneFromQueue(data, existing.binId);
       D.save(data);
       return ok(res, { message: "Request " + id + " cancelled.", requests: data.requests });
     }
@@ -346,7 +415,9 @@ async function route(req, res) {
       if (b.from === b.to) return fail(res, "A location cannot connect to itself.");
       const dup = data.roads.some((r) => (r.from === b.from && r.to === b.to) || (r.from === b.to && r.to === b.from));
       if (dup) return fail(res, "Road already exists between " + b.from + " and " + b.to + ".");
-      data.roads.push({ from: b.from, to: b.to, weight: Number(b.weight) || 0 });
+      const weight = numberIn(b.weight, 0.01, Infinity);
+      if (weight === null) return fail(res, "Road distance must be at least 0.01 km.");
+      data.roads.push({ from: b.from, to: b.to, weight });
       D.save(data);
       return ok(res, { message: "Road added successfully.", roads: data.roads });
     }
@@ -458,6 +529,7 @@ async function route(req, res) {
     if (p === "/api/driver/position" && method === "POST") {
       const b = await readBody(req);
       if (typeof b.lat !== "number" || typeof b.lng !== "number") return fail(res, "lat and lng must be numbers.");
+      if (b.lat < -90 || b.lat > 90 || b.lng < -180 || b.lng > 180) return fail(res, "Coordinates out of range.");
       saveDriverPos({ lat: b.lat, lng: b.lng, source: b.source === "gps" ? "gps" : "simulation", at: new Date().toISOString() });
       return ok(res, { message: "Driver position updated.", source: b.source === "gps" ? "gps" : "simulation" });
     }
@@ -470,7 +542,7 @@ async function route(req, res) {
       if (!bin) return fail(res, "Bin not found.");
       const previousFill = D.f0(bin.fill);
       const location = bin.location;
-      const existing = D.findRequestByBin(data, bin.id);
+      const existing = D.findActiveRequestByBin(data, bin.id);
       const requestId = existing ? existing.requestId : "--";
       const driverName = (data.users.find((u) => u.username === b.driver) || {}).name || b.driver || "driver";
       data.driverLocation = location;
@@ -554,7 +626,25 @@ function makeRequest(data, binId, username) {
 }
 
 /* ------------------------------------------------------------------ */
-const server = http.createServer(route);
+const server = http.createServer((req, res) => {
+  route(req, res).catch((err) => {
+    console.error(err);
+    if (res.headersSent) return res.destroy();
+    fail(res, "Server error", 500);
+  });
+});
+
+/* Render's proxy reuses connections for up to 75 s. Node's 5 s default closes
+   them earlier, which shows up as random 502 errors. */
+server.keepAliveTimeout = 120 * 1000;
+server.headersTimeout = 125 * 1000;
+
+/* Let open requests finish when the host stops the old instance on a deploy. */
+process.on("SIGTERM", () => {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 10 * 1000).unref();
+});
+
 server.listen(PORT, () => {
   console.log("");
   console.log("  KUET WasteX - Web Dashboard");
