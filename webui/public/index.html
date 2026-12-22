@@ -3,13 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KUET_WasteX </title>
-  <link rel="icon" type="image/png" href="WasteXlogo.png" />
+  <title>KUET WasteX | Smart Campus Waste Management System</title>
+  <meta name="description" content="KUET WasteX is a smart waste management system for the KUET campus in Khulna. It tracks bin fill levels, ranks pickups by urgency and finds the shortest collection routes." />
+  <meta name="robots" content="max-image-preview:large" />
+  <link rel="canonical" href="https://kuet-wastex.onrender.com/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KUET WasteX" />
+  <meta property="og:title" content="KUET WasteX | Smart Campus Waste Management System" />
+  <meta property="og:description" content="KUET WasteX is a smart waste management system for the KUET campus in Khulna. It tracks bin fill levels, ranks pickups by urgency and finds the shortest collection routes." />
+  <meta property="og:url" content="https://kuet-wastex.onrender.com/" />
+  <meta property="og:image" content="https://kuet-wastex.onrender.com/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="KUET WasteX logo over a photo of the KUET campus" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KUET WasteX | Smart Campus Waste Management System" />
+  <meta name="twitter:description" content="KUET WasteX is a smart waste management system for the KUET campus in Khulna. It tracks bin fill levels, ranks pickups by urgency and finds the shortest collection routes." />
+  <meta name="twitter:image" content="https://kuet-wastex.onrender.com/og-image.jpg" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://kuet-wastex.onrender.com/#website",
+        "name": "KUET WasteX",
+        "alternateName": ["KUET_WasteX", "WasteX", "KUETWasteX"],
+        "url": "https://kuet-wastex.onrender.com/",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://kuet-wastex.onrender.com/#app",
+        "name": "KUET WasteX",
+        "url": "https://kuet-wastex.onrender.com/",
+        "description": "KUET WasteX is a smart waste management system for the KUET campus in Khulna. It tracks bin fill levels, ranks pickups by urgency and finds the shortest collection routes.",
+        "image": "https://kuet-wastex.onrender.com/og-image.jpg",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BDT" },
+        "isPartOf": { "@id": "https://kuet-wastex.onrender.com/#website" }
+      }
+    ]
+  }
+  </script>
+
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
+  <link rel="preload" as="image" href="kuetcampus.jpg" />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
   <link rel="stylesheet" href="styles.css" />
   <!-- Leaflet (OpenStreetMap interactive map). Requires internet for tiles. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
@@ -19,7 +70,7 @@
     <header class="land-nav">
       <div class="land-wrap land-nav-in">
         <a class="land-brand" href="#top" aria-label="KUET WasteX home">
-          <img class="kuet-logo nav-logo" src="WasteXlogo.png" alt="KUET Logo"
+          <img class="kuet-logo nav-logo" src="WasteXlogo.png" alt="KUET WasteX logo"
                onerror="this.onerror=null;this.src='kuet-logo.svg'">
           <div class="land-brand-text">
             <strong>KUET_WasteX</strong>
@@ -75,7 +126,7 @@
           <div class="hero-card" id="signin">
             <div class="login-card">
               <div class="login-brand">
-                 <img class="kuet-logo sm" src="WasteXlogo.png" alt="KUET Logo"
+                 <img class="kuet-logo sm" src="WasteXlogo.png" alt="KUET WasteX logo"
                      onerror="this.onerror=null;this.src='kuet-logo.svg'">
                 <div>
                   <strong>KUET WasteX</strong>
@@ -181,7 +232,7 @@
 
           <div class="team-grid">
             <article class="team-card">
-              <img class="team-photo" src="founder-rahat-mahi.jpg" alt="Rahat Hasan Mahi">
+              <img class="team-photo" src="founder-rahat-mahi.jpg" alt="Rahat Hasan Mahi" loading="lazy">
               <div class="team-info">
                 <h3>Rahat Hasan Mahi</h3>
                 <p class="team-id">Student ID: 2407101</p>
@@ -218,7 +269,7 @@
             </article>
 
             <article class="team-card">
-              <img class="team-photo" src="founder-ayesha-yesmin.jpg" alt="Ayesha Yesmin Moumita">
+              <img class="team-photo" src="founder-ayesha-yesmin.jpg" alt="Ayesha Yesmin Moumita" loading="lazy">
               <div class="team-info">
                 <h3>Ayesha Yesmin Moumita</h3>
                 <p class="team-id">Student ID: 2407104</p>
@@ -260,7 +311,7 @@
       <!-- ============ CAMPUS IMAGE BAND ============ -->
       <section class="campus-band">
         <figure class="land-wrap">
-          <img src="kuettop.jpg" alt="KUET campus, Khulna, Bangladesh">
+          <img src="kuettop.jpg" alt="KUET campus, Khulna, Bangladesh" loading="lazy">
           <figcaption>KUET Campus &middot; Khulna, Bangladesh</figcaption>
         </figure>
       </section>
@@ -300,7 +351,7 @@
     <footer class="land-foot">
       <div class="land-wrap foot-in">
         <div class="foot-brand">
-          <img class="kuet-logo foot-logo" src="WasteXlogo.png" alt="KUET Logo"
+          <img class="kuet-logo foot-logo" src="WasteXlogo.png" alt="KUET WasteX logo"
                onerror="this.onerror=null;this.src='kuet-logo.svg'">
           <div>
             <strong>KUET WasteX</strong>
@@ -315,7 +366,7 @@
   <!-- ============ APP VIEW ============ -->
   <section id="appView" class="app-view hidden">
     <aside class="sidebar">
-      <img class="kuet-logo sidebar-logo" src="WasteXlogo.png" alt="KUET Logo"
+      <img class="kuet-logo sidebar-logo" src="WasteXlogo.png" alt="KUET WasteX logo"
            onerror="this.onerror=null;this.src='kuet-logo.svg'">
       <div class="brand small">
         <div><h1>KUET WasteX</h1><p id="sideRole">Portal</p></div>
