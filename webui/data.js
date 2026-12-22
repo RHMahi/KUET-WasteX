@@ -130,11 +130,13 @@ function defaultRoads() {
 }
 
 function clean(v) {
-  return String(v == null ? "" : v).replace(/\|/g, "/");
+  // One record per line and "|" between fields, so neither may appear in a value.
+  return String(v == null ? "" : v).replace(/\|/g, "/").replace(/[\r\n]+/g, " ");
 }
 
 function parseFile(text) {
-  const lines = text.split(/\r?\n/);
+  // Notepad may save the file with a BOM, which would hide the header line.
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   if (lines.length === 0 || lines[0] !== "WASTEX_DATA_V1") return null;
   const data = {
     nextRequestId: 101,
@@ -151,19 +153,19 @@ function parseFile(text) {
     else if (tag === "LOCATION") data.driverLocation = parts[1];
     else if (tag === "BINCOUNT") {
       for (let k = 0; k < count; k++) {
-        const p = lines[++i].split("|");
+        const p = (lines[++i] || "").split("|");
         if (p.length < 4) break;
         data.bins.push({ id: p[0], location: p[1], fill: parseFloat(p[2]), rate: parseFloat(p[3]) });
       }
     } else if (tag === "USERCOUNT") {
       for (let k = 0; k < count; k++) {
-        const p = lines[++i].split("|");
+        const p = (lines[++i] || "").split("|");
         if (p.length < 4) break;
         data.users.push({ username: p[0], password: p[1], role: p[2], name: p[3] });
       }
     } else if (tag === "REQCOUNT") {
       for (let k = 0; k < count; k++) {
-        const p = lines[++i].split("|");
+        const p = (lines[++i] || "").split("|");
         if (p.length < 7) break;
         data.requests.push({
           requestId: p[0], binId: p[1], location: p[2], priority: p[3],
@@ -172,19 +174,21 @@ function parseFile(text) {
       }
     } else if (tag === "HISTCOUNT") {
       for (let k = 0; k < count; k++) {
-        const p = lines[++i].split("|");
+        const p = (lines[++i] || "").split("|");
         if (p.length < 3) break;
         data.history.push({ binId: p[0], location: p[1], description: p[2] });
       }
     } else if (tag === "ROADCOUNT") {
       for (let k = 0; k < count; k++) {
-        const p = lines[++i].split("|");
+        const p = (lines[++i] || "").split("|");
         if (p.length < 3) break;
         data.roads.push({ from: p[0], to: p[1], weight: parseFloat(p[2]) });
       }
     } else if (tag === "QCOUNT") {
       for (let k = 0; k < count; k++) {
-        data.queue.push(lines[++i]);
+        const binId = lines[++i];
+        if (!binId) break;
+        data.queue.push(binId);
       }
     }
   }
@@ -213,21 +217,32 @@ function serialize(data) {
 }
 
 function load() {
+  let text = null;
   try {
-    const text = fs.readFileSync(DATA_FILE, "utf8");
+    text = fs.readFileSync(DATA_FILE, "utf8");
+  } catch (e) {
+    // Only a missing file means a fresh start. Anything else must not wipe data.
+    if (e.code !== "ENOENT") throw e;
+  }
+  if (text !== null) {
     const parsed = parseFile(text);
     if (parsed) {
       upgradeUsers(parsed);
       return parsed;
     }
-  } catch (e) { /* fall through */ }
+    // Unknown format: keep a copy before the defaults replace it.
+    if (text.trim()) fs.writeFileSync(DATA_FILE + ".bak", text, "utf8");
+  }
   const d = defaultData();
   save(d);
   return d;
 }
 
 function save(data) {
-  fs.writeFileSync(DATA_FILE, serialize(data), "utf8");
+  // Write to a temp file first so a crash mid-write cannot truncate the data.
+  const tmp = DATA_FILE + ".tmp";
+  fs.writeFileSync(tmp, serialize(data), "utf8");
+  fs.renameSync(tmp, DATA_FILE);
 }
 
 /* ------------------------------------------------------------------ */
@@ -391,8 +406,18 @@ function binarySearchById(sorted, id) {
 function findRequest(data, id) {
   return data.requests.find((r) => r.requestId === id) || null;
 }
+function isActive(r) {
+  return r.status === "Pending" || r.status === "Assigned";
+}
+function findActiveRequestByBin(data, binId) {
+  return data.requests.find((r) => r.binId === binId && isActive(r)) || null;
+}
+/* The open request for a bin if there is one, otherwise its latest request. */
 function findRequestByBin(data, binId) {
-  return data.requests.find((r) => r.binId === binId) || null;
+  const active = findActiveRequestByBin(data, binId);
+  if (active) return active;
+  const all = data.requests.filter((r) => r.binId === binId);
+  return all.length ? all[all.length - 1] : null;
 }
 function generateRequestId(data) {
   const id = "R" + data.nextRequestId;
@@ -402,14 +427,20 @@ function generateRequestId(data) {
 function removeFromQueue(data, binId) {
   data.queue = data.queue.filter((b) => b !== binId);
 }
+/* Drops a single queue entry, so another open request for the bin keeps its place. */
+function removeOneFromQueue(data, binId) {
+  const i = data.queue.indexOf(binId);
+  if (i !== -1) data.queue.splice(i, 1);
+}
 function completeByBin(data, binId) {
+  let done = false;
   for (const r of data.requests) {
-    if (r.binId === binId && (r.status === "Pending" || r.status === "Assigned")) {
+    if (r.binId === binId && isActive(r)) {
       r.status = "Completed";
-      return true;
+      done = true;
     }
   }
-  return false;
+  return done;
 }
 
 /* ------------------------------------------------------------------ */
@@ -441,7 +472,7 @@ function smartCollect(data, start, driverUsername) {
       continue;
     }
     const previousFill = f0(target.fill);
-    const req = findRequestByBin(data, target.id);
+    const req = findActiveRequestByBin(data, target.id);
     const requestId = req ? req.requestId : "--";
     steps.push({
       type: "route", from: current, to: target.location, path, distance,
@@ -649,7 +680,8 @@ module.exports = {
   decorateBin, updateStatus, calcPriority, priorityFromStatus,
   buildGraph, graphEdges, bfs, dfs, dijkstra, priorityList,
   sortBins, binarySearchById,
-  findRequest, findRequestByBin, generateRequestId, removeFromQueue, completeByBin,
+  findRequest, findRequestByBin, findActiveRequestByBin, isActive,
+  generateRequestId, removeFromQueue, removeOneFromQueue, completeByBin, clean,
   smartCollect, routePlan,
   mapMetadata, mapBuildings, mapRoads, mapNodes, saveManualCoord,
   haversine, buildRoadGraph, nearestVertex, dijkstraRoad, routeOnRoads,

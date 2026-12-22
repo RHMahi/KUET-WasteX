@@ -43,6 +43,7 @@ desktop.ini
 
 # ---------------- Local scratch ----------------
 *.tmp
+*.bak
 *.log
 
 # Kept on purpose (do not ignore):
