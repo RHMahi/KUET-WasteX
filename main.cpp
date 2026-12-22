@@ -4,6 +4,8 @@
 #include<conio.h>
 #include<windows.h>
 #include<cstdio>
+#include<cstdlib>
+#include<ctime>
 #include"Bin.h"
 #include"LinkedList.h"
 #include"Stack.h"
@@ -56,6 +58,48 @@ string Format0(double value)
     char buffer[50];
     sprintf(buffer,"%.0f",value);
     return string(buffer);
+}
+
+// Reads a full line, so a wrong key never leaves cin in a failed state.
+// Returns false only when the input is closed. Bad text gives choice -1.
+bool readChoice(int& choice)
+{
+    string line;
+    if(!getline(cin,line))
+        return false;
+    char*end=NULL;
+    long value=strtol(line.c_str(),&end,10);
+    bool empty=(end==line.c_str());
+    while(*end==' ' || *end=='\t' || *end=='\r')
+        end++;
+    if(empty || *end!='\0' || value<0 || value>1000)
+        choice=-1;
+    else
+        choice=(int)value;
+    return true;
+}
+
+// Asks until the value is a number between low and high.
+bool readNumber(string prompt,double low,double high,double& value)
+{
+    string line;
+    while(1)
+    {
+        cout<<prompt;
+        if(!getline(cin,line))
+            return false;
+        char*end=NULL;
+        double number=strtod(line.c_str(),&end);
+        bool empty=(end==line.c_str());
+        while(*end==' ' || *end=='\t' || *end=='\r')
+            end++;
+        if(!empty && *end=='\0' && number>=low && number<=high)
+        {
+            value=number;
+            return true;
+        }
+        PrintError("Enter a number from "+Format2(low)+" to "+Format2(high)+".");
+    }
 }
 
 void PrintLogout()
@@ -167,6 +211,11 @@ void restoreData(AppData& data)
     binCount=0;
     for(int i=0;i<(int)data.bins.size();i++)
     {
+        if(binCount>=100)
+        {
+            PrintError("Only the first 100 bins were loaded.");
+            break;
+        }
         SavedBin&b=data.bins[i];
         bins[binCount]=Bin(b.id,b.location,b.fill,b.rate);
         binCount++;
@@ -219,9 +268,15 @@ string readPassword()
     string password="";
     while(1)
     {
-        char ch=_getch();
-        if(ch==13)
+        int ch=_getch();
+        if(ch==13 || ch==EOF)
             break;
+        // Arrow and function keys send two codes. Skip both.
+        if(ch==0 || ch==224)
+        {
+            _getch();
+            continue;
+        }
         if(ch==8)
         {
             if(password.size()>0)
@@ -234,7 +289,7 @@ string readPassword()
         {
             if(ch>=32 && ch<=126)
             {
-                password+=ch;
+                password+=(char)ch;
                 cout<<"*";
             }
         }
@@ -372,11 +427,10 @@ void addBin()
     getline(cin,location);
     if(graph.getIndex(location)==-1)
         PrintError("'"+location+"' is not a known campus location.");
-    cout<<"Enter Current Fill %: ";
-    cin>>fill;
-    cout<<"Enter Fill Rate (%/hour): ";
-    cin>>rate;
-    cin.get();
+    if(!readNumber("Enter Current Fill %: ",0,100,fill))
+        return ;
+    if(!readNumber("Enter Fill Rate (%/hour): ",0,1000,rate))
+        return ;
     bins[binCount]=Bin(id,location,fill,rate);
     binCount++;
     PrintSuccess("Bin "+id+" added successfully.");
@@ -417,11 +471,14 @@ void updateBin()
         PrintError("Bin not found.");
         return ;
     }
-    cout<<"Enter new Fill %: ";
-    cin>>bins[index].fill;
-    cout<<"Enter new Fill Rate (%/hour): ";
-    cin>>bins[index].rate;
-    cin.get();
+    double fill;
+    double rate;
+    if(!readNumber("Enter new Fill %: ",0,100,fill))
+        return ;
+    if(!readNumber("Enter new Fill Rate (%/hour): ",0,1000,rate))
+        return ;
+    bins[index].fill=fill;
+    bins[index].rate=rate;
     bins[index].updateStatus();
     bins[index].calculatePriority();
     PrintSuccess("Bin "+id+" updated successfully.");
@@ -479,9 +536,8 @@ void binManagement()
         cout<<"6. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -541,9 +597,8 @@ void historyManagement()
         cout<<"4. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -588,15 +643,15 @@ void addRoad()
     getline(cin,from);
     cout<<"Enter second location: ";
     getline(cin,to);
-    cout<<"Enter road distance (km): ";
-    cin>>weight;
-    cin.get();
+    if(!readNumber("Enter road distance (km): ",0.01,1000,weight))
+        return ;
     if(graph.getIndex(from)==-1 || graph.getIndex(to)==-1)
     {
         PrintError("One or both locations do not exist in the campus network.");
         return ;
     }
-    graph.addEdge(from,to,weight);
+    if(!graph.addEdge(from,to,weight))
+        return ;
     PrintTitle("ROAD ADDED SUCCESSFULLY");
     cout<<"From       : "<<from<<endl;
     cout<<"To         : "<<to<<endl;
@@ -642,9 +697,8 @@ void campusGraph()
         cout<<"6. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -696,9 +750,8 @@ void searchSortMenu()
     cout<<"6. Back\n";
     cout<<"Enter choice: ";
     int choice;
-    if(!(cin>>choice))
+    if(!readChoice(choice))
         return ;
-    cin.get();
     if(choice==1)
     {   
         searchBin();
@@ -792,9 +845,8 @@ void systemOverview()
         cout<<"0. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         if(choice==0)
             return ;
         cout<<"\n";
@@ -892,9 +944,15 @@ void assignDriverMenu()
     string driver;
     cout<<"\nEnter Request ID to assign: ";
     getline(cin,requestId);
-    if(requestList.find(requestId)==NULL)
+    Request*req=requestList.find(requestId);
+    if(req==NULL)
     {
         PrintError("Request not found.");
+        return ;
+    }
+    if(!req->isActive())
+    {
+        PrintError("Request "+requestId+" is already "+req->status+".");
         return ;
     }
     cout<<"Enter driver username: ";
@@ -910,14 +968,37 @@ void assignDriverMenu()
     saveData();
 }
 
+// Another open request for the same bin keeps its own place in the queue.
+void removeOneFromRequestQueue(string binId)
+{
+    Queue rebuilt;
+    bool removed=false;
+    while(!requestQueue.isEmpty())
+    {
+        string value=requestQueue.dequeue();
+        if(value==binId && !removed)
+            removed=true;
+        else
+            rebuilt.enqueue(value);
+    }
+    requestQueue=rebuilt;
+}
+
 void cancelRequestMenu()
 {
     requestList.displayActive();
     string requestId;
     cout<<"\nEnter Request ID to cancel: ";
     getline(cin,requestId);
+    Request*req=requestList.find(requestId);
+    if(req!=NULL && !req->isActive())
+    {
+        PrintError("Request "+requestId+" is already "+req->status+".");
+        return ;
+    }
     if(requestList.cancelRequest(requestId))
     {
+        removeOneFromRequestQueue(req->binId);
         PrintSuccess("Request "+requestId+" cancelled.");
         saveData();
     }
@@ -963,9 +1044,8 @@ void manageUsers()
         cout<<"6. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         if(choice==1)
         {
             PrintTitle("ADD USER ACCOUNT");
@@ -1016,9 +1096,8 @@ void manageRequests()
         cout<<"4. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -1054,9 +1133,8 @@ void adminPanel()
         cout<<"0. Logout\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -1118,9 +1196,8 @@ void reportFullBin(string username)
     cout<<"2. No\n";
     cout<<"Enter choice: ";
     int choice;
-    if(!(cin>>choice))
+    if(!readChoice(choice))
         return ;
-    cin.get();
     if(choice==1)
         makeCollectionRequest(id,username);
     else
@@ -1150,9 +1227,8 @@ void createRequestMenu(string username)
     cout<<"2. No\n";
     cout<<"Enter choice: ";
     int choice;
-    if(!(cin>>choice))
+    if(!readChoice(choice))
         return ;
-    cin.get();
     if(choice==1)
         makeCollectionRequest(id,username);
     else
@@ -1243,9 +1319,8 @@ void userPanel(string username)
         cout<<"0. Logout\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -1309,7 +1384,7 @@ void collectBin(string driver)
     string previousFill=Format0(bins[index].fill);
     string location=bins[index].location;
     string binId=bins[index].id;
-    Request*req=requestList.findByBin(binId);
+    Request*req=requestList.findActiveByBin(binId);
     string requestId="--";
     if(req!=NULL)
         requestId=req->requestId;
@@ -1429,7 +1504,7 @@ void smartCollection(string start,string driver)
         }
         double legDistance=d.getDistance(target.location);
         string previousFill=Format0(target.fill);
-        Request*req=requestList.findByBin(target.id);
+        Request*req=requestList.findActiveByBin(target.id);
         string requestId="--";
         if(req!=NULL)
             requestId=req->requestId;
@@ -1516,9 +1591,8 @@ void driverPanel(string username,string driverName)
         cout<<"0. Logout\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         switch(choice)
         {
         case 1:
@@ -1561,9 +1635,8 @@ string selectRole()
         cout<<"0. Exit\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return "";
-        cin.get();
         if(choice==1)
             return "Admin";
         if(choice==2)
@@ -1642,9 +1715,8 @@ void userEntry()
         cout<<"3. Back\n";
         cout<<"Enter choice: ";
         int choice;
-        if(!(cin>>choice))
+        if(!readChoice(choice))
             return ;
-        cin.get();
         if(choice==1)
             signIn("User");
         else if(choice==2)

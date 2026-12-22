@@ -4,223 +4,183 @@
 
 # KUET WasteX
 
-**Smart campus waste management: a hand-built C++ data-structures engine with a live web dashboard.**
+A waste collection system for the KUET campus. It tracks how full each bin is, decides which one to empty first, and finds the shortest way to get there.
 
-Track every bin on campus, collect in priority order, and drive the shortest routes.
+![C++17](https://img.shields.io/badge/C++-17-00599C?logo=cplusplus&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-no_npm_packages-6DA55F?logo=nodedotjs&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?logo=leaflet&logoColor=white)
+![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-data-7EBC6F?logo=openstreetmap&logoColor=white)
 
-![C++](https://img.shields.io/badge/C++-17-00599C?logo=cplusplus&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-Built--in_Serve-6DA55F?logo=nodedotjs&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=black)
-![HTML5](https://img.shields.io/badge/HTML5-Markup-E34F26?logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/CSS3-Styling-1572B6?logo=css3&logoColor=white)
-![Leaflet](https://img.shields.io/badge/Leaflet-Maps-199900?logo=leaflet&logoColor=white)
-![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-Tiles-7EBC6F?logo=openstreetmap&logoColor=white)
-![Windows](https://img.shields.io/badge/Platform-Windows-45B1E8?logo=windows&logoColor=white)
-
-[![Live demo](https://img.shields.io/badge/Live_demo-kuet--wastex.onrender.com-1fa855?logo=render&logoColor=white)](https://kuet-wastex.onrender.com/)
-
-[Live demo](https://kuet-wastex.onrender.com/) · [Overview](#overview) · [Features](#features) · [Quick start](#quick-start) · [Architecture](#architecture) · [Algorithms](#data-structures-and-algorithms) · [Screenshots](#screenshots) · [Team](#project-team)
+[Live demo](https://kuet-wastex.onrender.com/) · [Run it](#running-it) · [How it works](#how-it-works) · [Data structures](#data-structures-and-algorithms) · [Screenshots](#screenshots) · [Team](#team)
 
 </div>
 
----
+## About
 
-## Table of contents
+Bins on a campus don't fill at the same speed. The one outside the cafeteria can overflow by noon while another stays nearly empty all week, and a truck on a fixed round treats them the same. We built WasteX for our coursework at Khulna University of Engineering & Technology to send the truck where it is needed first.
 
-1. [Overview](#overview)
-2. [Live demo](#live-demo)
-3. [Features](#features)
-4. [Quick start](#quick-start)
-5. [Architecture](#architecture)
-6. [Data structures and algorithms](#data-structures-and-algorithms)
-7. [Data file format](#data-file-format)
-8. [Screenshots](#screenshots)
-9. [Tech stack](#tech-stack)
-10. [Repository structure](#repository-structure)
-11. [Project team](#project-team)
-12. [Roadmap](#roadmap)
-13. [License and credits](#license-and-credits)
-14. [Notes and limitations](#notes-and-limitations)
+There are two programs, and both work on the same data file:
 
-## Overview
+- a C++17 console app, where we wrote the data structures by hand (linked list, stack, queue, heap, BST, graph, Dijkstra, merge sort, binary search)
+- a web dashboard with a Node.js server and a live OpenStreetMap view of the bins and the truck
 
-Overflowing bins, late pickups and wasted truck trips are everyday problems on a university campus. KUET WasteX is a coursework project that tackles them with a solid-waste management system for the KUET campus. Every core structure, from the linked list to the Dijkstra router, is written from scratch.
-
-The system ships as two programs that share one plain-text database, `wastex_data.txt`:
-
-- **A C++17 console application.** This is the core engine. It manages bins, users, collection requests and the campus road graph with a linked list, stack, FIFO queue, max-heap priority queue, binary search tree, weighted graph (BFS and DFS), Dijkstra, merge sort and binary search.
-- **A Node.js web dashboard.** A role-based front end served by a dependency-free HTTP server that uses Node built-ins only. It adds live OpenStreetMap tracking of bins and the collection truck, a visual campus road network, and analytics screens.
-
-The model covers 15 campus locations joined by 29 weighted road segments. Each bin reports a fill level and a fill rate per hour. From those two values the system derives a status and a collection priority:
-
-| Fill level | Status |
-| --- | --- |
-| 90% or above | `CRITICAL` |
-| 75% to 89% | `HIGH` |
-| 50% to 74% | `MODERATE` |
-| Below 50% | `NORMAL` |
-
-Priority is computed as `fill × 0.6 + fill rate × 0.4`, so a bin that is both nearly full and filling quickly goes to the front of the queue.
+The campus is modelled as 15 locations joined by 29 roads, with distances in kilometres.
 
 ## Live demo
 
-The dashboard is deployed at **https://kuet-wastex.onrender.com/**. Pick a role tab on the landing page and sign in with the demo account shown on the login screen, or create a User account from the sign-up form.
+https://kuet-wastex.onrender.com/
 
-The hosted version runs on a free tier, so the first request after a period of inactivity can take about a minute while the server wakes up. Changes made on the live site may reset when the service restarts, because the data lives in a plain text file.
+Demo logins for the User and Driver roles are on the sign-in card, under "Demo accounts". You can also create your own User account.
 
-## Features
+The site runs on Render's free plan. If nobody has opened it for 15 minutes it goes to sleep, and the next visit takes about a minute to load. Anything you change there is wiped when the server restarts.
 
-### Admin
+## What each role can do
 
-- Dashboard with live system counts, a bin status summary and a collection overview.
-- Add, update, search, list and delete bins, with fill level, fill rate, status and priority on each.
-- View, search and cancel collection requests, and assign drivers to them.
-- Manage users: list accounts, add User, Driver or Admin accounts, and remove accounts.
-- System statistics and a one-screen overview of the whole system.
-- Interactive campus road network: explore the weighted graph, place locations on the map, and preview the shortest route between any two locations.
-- Sort bins by fill, fill rate, priority or ID, and binary search a bin by ID with a visible comparison count.
+**Admin**
 
-### User
+- See bin counts, open requests, collection history and statistics
+- Add, edit, delete, sort and search bins
+- Assign drivers to requests, or cancel them
+- Add and remove User, Driver and Admin accounts
+- Add roads, run BFS, DFS and shortest path on the campus graph, and place locations on the map
 
-- Register and sign in with self-service credentials.
-- Browse nearby bins ordered by shortest walking distance (Dijkstra).
-- File collection requests for bins and follow their status.
-- Review collection history and system statistics.
+**User**
 
-### Driver
+- Sign up and find the nearest bins by walking distance
+- Report a full bin or ask for a pickup
+- Track a request by its ID or bin ID
 
-- View assigned collection requests and priority bins.
-- Run smart collection: bins are collected in priority order, with the shortest route between stops.
-- Find the shortest route between two campus locations.
-- Collect a bin and update the truck's current location.
-- View collection history.
+**Driver**
 
-On top of all three roles, the web dashboard adds live OpenStreetMap tracking. Bins appear at their campus coordinates, the truck moves along the planned route, admins can place campus locations on the map, and a branded loading screen appears when a session opens.
+- See assigned requests and the bins ranked by priority
+- Run a smart collection round, or mark one bin as collected
+- Find the shortest route between two locations
 
-## Quick start
+The web dashboard adds a map for all three roles. Admins and drivers can also play the truck's route on it.
 
-### Prerequisites
+## Running it
 
-- **Console app:** Windows with a C++17 compiler (`g++`, MinGW-w64). It uses Windows console APIs (`windows.h`, masked password input through `_getch`).
-- **Web dashboard:** Node.js (LTS). No `npm install` is needed, because the server uses only Node built-ins.
-- **Internet access** for OpenStreetMap tiles and the Leaflet CDN.
+Clone the repository first:
 
-### Installation
+```
+git clone https://github.com/RHMahi/KUET-WasteX.git
+cd KUET-WasteX
+```
 
-Clone or copy the repository into a local folder. Nothing else needs installing beyond the two prerequisites.
+### Console app (Windows)
 
-### Run the console application
+You need `g++` with C++17 support, such as MinGW-w64. The app uses `windows.h` and `conio.h`, so it only builds for Windows.
 
-The quickest way is to double-click `WasteX.bat`, which builds with all warnings enabled and launches the app. To build manually:
+Double-click `WasteX.bat` to build and start it, or do it yourself:
 
 ```
 g++ -std=c++17 main.cpp Graph.cpp LinkedList.cpp -o KUETWasteX.exe
 KUETWasteX.exe
 ```
 
-With make:
+`make` and `make WasteX` work too. `setup.bat` adds the folder to your PATH so you can type `WasteX` from anywhere, and `clear.bat` deletes the saved data.
+
+### Web dashboard
+
+You need Node.js. There is nothing to install with npm.
 
 ```
-make          # build KUETWasteX.exe
-make WasteX   # build and run
+node webui/server.js
 ```
 
-Optional: run `setup.bat` once to add the project folder to your user PATH. After that you can type `WasteX` from any terminal. `clear.bat` (or `make reset`) deletes the saved data so the next launch starts fresh.
+Open http://localhost:3000. On Windows, `start-webui.bat` does both steps. Set the `PORT` environment variable if 3000 is taken.
 
-### Run the web dashboard
+### Deploying to Render
 
-Double-click `start-webui.bat`, or run:
+Create a Web Service from the repository with these settings:
 
-```
-node webui\server.js
-```
+| Setting | Value |
+| --- | --- |
+| Root directory | `webui` |
+| Build command | `echo "No build required"` |
+| Start command | `node server.js` |
 
-Then open http://localhost:3000 in a browser. The batch file opens it for you. Set the `PORT` environment variable to use a different port.
+Render sets `PORT` itself.
 
-Demo accounts for the Driver and User roles are listed on the login screen. New User accounts can be created from the sign-up form, and Admins can create Driver and Admin accounts from Manage Users.
-
-## Architecture
-
-The two programs are independent and communicate only through `wastex_data.txt`.
+## How it works
 
 ```mermaid
 flowchart LR
-    CLI["C++17 console app<br/>main.cpp + headers"] <-->|"read / write"| DB[("wastex_data.txt<br/>shared plain-text database")]
-    API["Node.js server<br/>webui/server.js + data.js"] <-->|"read / write"| DB
-    API --> MAP["OSM map data<br/>webui/mapdata/"]
-    UI["Browser front end<br/>Leaflet + vanilla JS"] <-->|"JSON API"| API
-    UI --> OSM["OpenStreetMap tiles"]
+    CLI["C++ console app"] <--> DB[("wastex_data.txt")]
+    API["Node.js server"] <--> DB
+    MAP["Campus map data"] --> API
+    UI["Browser"] <-->|"JSON API"| API
+    OSM["OpenStreetMap tiles"] --> UI
 ```
 
-- The console app loads the file at startup and saves after every change.
-- The Node.js server reads the file fresh on every API request and writes it back after each mutation (`webui/data.js`).
-- The web server never launches the C++ binary. It re-implements the same logic in JavaScript: graph building, BFS and DFS, Dijkstra, priority ordering, sorting and binary search. Running one interface after the other keeps both views consistent. Editing through both at the same time is last write wins.
+The web server does not call the C++ program. The same algorithms are written again in JavaScript in `webui/data.js`, and the two sides only share the data file. The console app reads that file once at startup, while the server reads it on every request. If you edit data in both at the same time, the last save wins, so run one at a time.
 
-### Web dashboard internals
+### Which bin goes first
 
-- `webui/server.js` is the HTTP server and JSON API, built on `http`, `fs` and `path` only. It serves the static front end and the API on port 3000.
-- `webui/public/` holds the Leaflet front end: `index.html`, `app.js`, `styles.css` and `cursorfx.js`. Leaflet loads from a CDN and the map uses OpenStreetMap tiles.
-- `webui/mapdata/` holds the bundled campus map data: `kuet_buildings.geojson`, `kuet_roads.geojson`, `campus_nodes.json` and `metadata.json`, plus the runtime files `manual_coords.json` and `driver_position.json`.
-- Route planning on the map snaps coordinates to the nearest road vertex and runs Dijkstra over the real road geometry with haversine distances (`buildRoadGraph` and `routeOnRoads` in `webui/data.js`).
-- Map data: © OpenStreetMap contributors, ODbL 1.0.
+Each bin has a fill level and a fill rate per hour. Its priority is:
+
+```
+priority = fill × 0.6 + fill rate × 0.4
+```
+
+| Fill level | Status |
+| --- | --- |
+| 90% and above | `CRITICAL` |
+| 75% to 89% | `HIGH` |
+| 50% to 74% | `MODERATE` |
+| Below 50% | `NORMAL` |
+
+### A smart collection round
+
+1. Every bin that isn't empty goes into the max-heap.
+2. The top bin comes out, and Dijkstra finds the shortest route to it from where the truck is.
+3. The bin is emptied, its open requests are marked completed, and the pickup is added to the history.
+4. This repeats until the heap is empty. Then the truck drives back to where it started.
+
+### Routes on the map
+
+The campus graph decides the order of stops. To draw the route, the server builds a second graph from the OpenStreetMap roads in `webui/mapdata/`, snaps each stop to the nearest road point and runs Dijkstra on that.
 
 ## Data structures and algorithms
 
-| Implementation | File | Used for |
+| What | Where | Used for |
 | --- | --- | --- |
-| Singly linked list | `LinkedList.h` / `LinkedList.cpp` | Collection history records (newest first): add, display, search by bin ID, delete, clear |
-| Stack | `Stack.h` | Reversing the Dijkstra path for display |
-| FIFO queue | `Queue.h` | Pending collection request queue (bin IDs), saved and restored with the data file |
-| Max-heap priority queue | `PriorityQueue.h` | Collection order by computed bin priority |
-| Binary search tree | `BST.h` | Campus location registry (15 locations), with in-order listing in the system overview |
-| Weighted graph (adjacency list) | `Graph.h` / `Graph.cpp` | Campus road network of 15 locations and 29 roads with kilometer weights, plus BFS and DFS traversal |
-| Dijkstra | `Dijkstra.h` | Shortest routes between locations, nearby bins and smart collection routes |
-| Merge sort and binary search | `SortSearch.h` | Sorting bins by fill, fill rate, priority or ID, and binary search by bin ID with a comparison count |
+| Linked list | `LinkedList.h`, `LinkedList.cpp` | Collection history, newest first |
+| Stack | `Stack.h` | Turning Dijkstra's backwards path the right way round |
+| Queue | `Queue.h` | Bins waiting for pickup, first come first served |
+| Max-heap | `PriorityQueue.h` | Choosing the next bin to collect |
+| Binary search tree | `BST.h` | The 15 campus locations, listed in order |
+| Weighted graph | `Graph.h`, `Graph.cpp` | Campus roads, with BFS and DFS |
+| Dijkstra | `Dijkstra.h` | Shortest routes and nearby bins |
+| Merge sort, binary search | `SortSearch.h` | Sorting bins and finding one by ID, with a comparison count |
 
-The status thresholds and the priority formula live in `Bin.h`.
+## Data file
 
-The web dashboard ports the same algorithms to JavaScript in `webui/data.js`: graph construction, BFS and DFS, Dijkstra, priority ordering (`priorityList`), sorting (`sortBins`) and binary search by ID (`binarySearchById`). It adds the road-level router described above.
-
-### How smart collection works
-
-1. Every bin with a fill level above zero is pushed into the max-heap, ranked by priority.
-2. The truck pops the most urgent bin and runs Dijkstra from its current location to that bin's location.
-3. The bin is marked empty, its request is completed, a history record is added, and the truck's position moves to that stop.
-4. The loop repeats until the heap is empty, then the truck returns to its starting point.
-
-## Data file format
-
-`wastex_data.txt` is a small tag-based, pipe-separated format. The console app (`DataStore.h`) and the web server (`webui/data.js`) both read and write it.
+`wastex_data.txt` is plain text. Each section starts with a tag and a row count, and fields are split by `|`.
 
 ```
 WASTEX_DATA_V1
 NEXTID|110
 LOCATION|Cafeteria
-BINCOUNT|5
+BINCOUNT|15
 B01|Cafeteria|85.00|4.00
-B02|Academic Area|0.00|20.00
-...
-USERCOUNT|9
-username|sha256$<salt>$<hash>|role|fullName
 ...
 ```
 
-| Tag | Meaning |
+| Section | Fields in each row |
 | --- | --- |
-| `NEXTID` | Counter for the next collection request ID |
-| `LOCATION` | The truck's current campus location |
-| `BINCOUNT` + rows | `binId \| location \| fillLevel \| fillRatePerHour` |
-| `USERCOUNT` + rows | `username \| passwordHash \| role \| fullName` |
-| `REQCOUNT` + rows | `requestId \| binId \| location \| priority \| status \| requestedBy \| assignedDriver` |
-| `HISTCOUNT` + rows | `binId \| location \| description` |
-| `ROADCOUNT` + rows | `from \| to \| distanceInKm` |
-| `QCOUNT` + rows | One pending bin ID per line |
+| `BINCOUNT` | bin ID, location, fill level, fill rate |
+| `USERCOUNT` | username, password hash, role, full name |
+| `REQCOUNT` | request ID, bin ID, location, priority, status, requested by, driver |
+| `HISTCOUNT` | bin ID, location, description |
+| `ROADCOUNT` | from, to, distance in km |
+| `QCOUNT` | bin ID |
 
-Passwords are stored as salted SHA-256 hashes in the form `sha256$<salt>$<hash>`. A legacy plain-text password is upgraded to a hash the first time the file is loaded. Pipe characters inside text fields are saved as `/`. If the file is missing, the console app recreates default seed data on the next launch, and the web dashboard falls back to built-in defaults.
+`NEXTID` is the next request number and `LOCATION` is where the truck is. Passwords are stored as salted SHA-256 hashes. If the file is missing, either program creates a new one with sample data. If the file is there but its header can't be read, a copy is kept as `wastex_data.txt.bak` first.
 
 ## Screenshots
 
-### Web dashboard (http://localhost:3000)
+### Web dashboard
 
 | | |
 | --- | --- |
@@ -235,9 +195,9 @@ Passwords are stored as salted SHA-256 hashes in the form `sha256$<salt>$<hash>`
 | ![Schematic view of the weighted campus graph](<WasteX_Report_Screenshots_webui/Screenshot 2026-10-19 010927.png>) | ![Schematic network with a Dijkstra shortest route highlighted](<WasteX_Report_Screenshots_webui/Screenshot 2026-10-19 011114.png>) |
 | *Schematic view of the weighted campus graph: 15 locations, 29 roads.* | *A Dijkstra search from a source node, with the shortest route highlighted and the destination marked.* |
 
-### C++ core engine (console application)
+### Console app
 
-A representative selection. The full set of 45 screenshots is in `WasteX_Report_Screenshots_console/`.
+These are some of the 45 screenshots in `WasteX_Report_Screenshots_console/`.
 
 | | |
 | --- | --- |
@@ -254,89 +214,46 @@ A representative selection. The full set of 45 screenshots is in `WasteX_Report_
 | ![Campus road network adjacency listing](<WasteX_Report_Screenshots_console/41_Display_Graph.png>) | ![Dijkstra shortest route output](<WasteX_Report_Screenshots_console/44_Dijkstra_Shortest_Route.png>) |
 | *Campus road network: weighted adjacency list built from `Graph.cpp`.* | *Dijkstra shortest route between two campus locations.* |
 
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Console engine | C++17 (`g++` / MinGW-w64), Windows console APIs |
-| Password hashing | Salted SHA-256, implemented in `sha256.h` (C++) and with Node's `crypto` module (web) |
-| Web server | Node.js with built-in modules only (`http`, `fs`, `path`, `crypto`), no npm packages |
-| Front end | Vanilla JavaScript, HTML5, CSS3 |
-| Maps | Leaflet (loaded from a CDN), OpenStreetMap tiles, and custom GeoJSON campus data in `webui/mapdata/` |
-| Storage | One shared plain-text file, `wastex_data.txt` |
-
-## Repository structure
+## Project layout
 
 ```
-KUET WasteX/
-├── main.cpp                       Console menus and role panels (Admin, User, Driver)
-├── Graph.h / Graph.cpp            Campus road network with BFS and DFS
-├── Dijkstra.h                     Weighted shortest paths
-├── LinkedList.h / LinkedList.cpp  Collection history (linked list)
-├── Stack.h                        Stack used to reverse Dijkstra paths
-├── Queue.h                        FIFO queue of pending collection requests
-├── PriorityQueue.h                Max-heap ordering bins by priority
-├── BST.h                          Binary search tree of campus locations
-├── SortSearch.h                   Merge sort and binary search on bins
-├── Bin.h, User.h, Request.h       Core data models
-├── DataStore.h                    Load and save wastex_data.txt
-├── sha256.h                       Salted SHA-256 password hashing
-├── UI.h                           Console output helpers
-├── Makefile                       Targets: all, WasteX, reset, clear, clean
-├── build.bat / WasteX.bat         One-click build (WasteX.bat builds and runs)
-├── setup.bat / clear.bat          Optional PATH setup and data reset
-├── start-webui.bat                Starts the web dashboard and opens the browser
-├── wastex_data.txt                Shared data file (created at first run)
-├── webui/
-│   ├── server.js                  HTTP server and JSON API (Node built-ins only)
-│   ├── data.js                    Data layer and JavaScript ports of the algorithms
-│   ├── public/                    Web front end (index.html, app.js, styles.css, cursorfx.js)
-│   └── mapdata/                   Campus GeoJSON: roads, buildings, nodes, metadata
-├── WasteX_Report_Screenshots_console/   Console screenshots used in this README
-├── WasteX_Report_Screenshots_webui/     Web dashboard screenshots used in this README
-└── WasteX webui screenshots/            Original dashboard captures (kept unedited)
+main.cpp                    menus and the Admin, User and Driver panels
+*.h, Graph.cpp,
+LinkedList.cpp              data structures, models and file storage
+wastex_data.txt             data shared by both programs
+Makefile, *.bat             build and run scripts
+webui/server.js             HTTP server and JSON API
+webui/data.js               data file access and the algorithms in JavaScript
+webui/public/               the web page: HTML, CSS and JavaScript
+webui/mapdata/              campus roads, buildings and locations from OpenStreetMap
+WasteX_Report_Screenshots_* screenshots used above
 ```
 
-## Project team
+## Known limits
 
-<div align="center">
+- The web API does not check who is calling it. Sign-in only decides which screens you see, so don't put real data in it.
+- The truck on the map is a simulation. No GPS device is connected.
+- OpenStreetMap only has 5 of our 15 locations by name (Administration, Cafeteria, A.E.H, K.A.H and R.H). An admin has to place the other 10 on the map before their bins and roads show up there.
+- The console app holds up to 100 bins and 100 accounts.
+- Map tiles and Leaflet load from the internet, so the map needs a connection.
 
-| | |
-| --- | --- |
-| <img src="Rahat%20Hasan%20Mahi.png" width="140" alt="Rahat Hasan Mahi"> | <img src="webui/public/founder-ayesha-yesmin.jpg" width="140" alt="Ayesha Yesmin Moumita"> |
-| **Rahat Hasan Mahi** | **Ayesha Yesmin Moumita** |
-| Student ID: 2407101 | Student ID: 2407104 |
-| B.Sc. Engineering in Computer Science and Engineering | B.Sc. Engineering in Computer Science and Engineering |
-| Khulna University of Engineering & Technology (KUET) | Khulna University of Engineering & Technology (KUET) |
-| Khulna, Bangladesh | Khulna, Bangladesh |
-| Email: mahi2407101@stud.kuet.ac.bd | Email: moumita2407104@stud.kuet.ac.bd |
-| GitHub: [@RHMahi](https://github.com/RHMahi) &nbsp;·&nbsp; [LinkedIn](https://bd.linkedin.com/in/rahat-hasan-mahi) | GitHub: [@ayeshaawoM](https://github.com/ayeshaawoM) &nbsp;·&nbsp; [LinkedIn](https://bd.linkedin.com/in/ayesha-yesmin-moumita-a3a37b397) |
+## What we want to add
 
-**Founder team. Developed together from the first line of code to the report.**
+- Real login sessions on the API
+- Fill levels and truck position from actual sensors
+- CSV or PDF export of the statistics
+- Scheduled pickups
 
-</div>
+## Team
 
-## Roadmap
+<!-- Add team members here -->
 
-These are proposed directions. None of them is implemented yet.
+| Name | Student ID | GitHub |
+| --- | --- | --- |
+| | | |
 
-- Add session management and authentication on the API endpoints.
-- Connect real hardware (GPS or GSM reports) to the live truck view in place of the simulated animation.
-- Complete map-based editing so the full road network renders its own geometry instead of only the segments whose endpoints are placed.
-- Export collection statistics as CSV or PDF.
-- Add scheduled pickups and automatic escalation of requests for critical bins.
+## Credits
 
-## License and credits
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0. The map is drawn with [Leaflet](https://leafletjs.com/).
 
-- This repository currently ships without a license file. It is a university coursework project shared for educational review.
-- Map data and tiles: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0.
-- Map interaction: [Leaflet](https://leafletjs.com/), loaded from a CDN at runtime and not bundled.
-
-## Notes and limitations
-
-- The console app is built and tested on Windows. Its persistence layer and password input use Windows APIs.
-- Passwords are stored as salted hashes, but the web API does not enforce authentication on its endpoints and the browser keeps the signed-in user in `sessionStorage`. This is a coursework project and is not hardened for production.
-- The truck marker on the live map is a simulated animation along the computed route. No GPS hardware is involved.
-- Of the 15 campus locations, 5 (Administration, Cafeteria, A.E.H, K.A.H and R.H) match named objects in OpenStreetMap. The other 10 have no coordinates until an admin places them from the map view.
-- The campus road network view draws only the segments whose endpoints have been placed on the map.
-- Internet access is required for OpenStreetMap tiles and the Leaflet CDN. The bundled road and building data keeps the map useful when tiles are unavailable.
+This is a university coursework project and has no license file yet.
