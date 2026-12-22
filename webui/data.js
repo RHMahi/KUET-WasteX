@@ -93,11 +93,11 @@ function defaultData() {
       { id: "B15", location: "Guest House", fill: 20, rate: 0.8 },
     ],
     users: [
-      { username: "admin", password: hashPassword("admin123"), role: "Admin", name: "System Administrator" },
-      { username: "Mahi", password: hashPassword("12411030"), role: "Admin", name: "Rahat Hasan Mahi - Founder" },
-      { username: "Ayesha", password: hashPassword("101104mm"), role: "Admin", name: "Ayesha Yesmin Moumita - Founder" },
-      { username: "driver1", password: hashPassword("drive123"), role: "Driver", name: "Rahim" },
-      { username: "student1", password: hashPassword("pass123"), role: "User", name: "Karim" },
+      { username: "admin", password: "sha256$7e3d07f439d69e9c$99294e446ff3eebd0253159a2f2dc71b4747e673874653a73d5354c6162df12d", role: "Admin", name: "System Administrator" },
+      { username: "Mahi", password: "sha256$8b90b7fe568c7563$edac346de51e15949ab22f1989ffde91ec5a33bf9a4c420147630aa560889398", role: "Admin", name: "Rahat Hasan Mahi - Founder" },
+      { username: "Ayesha", password: "sha256$c62e12920bf6c9fc$f681ee8cfe24b89edec8aec9f22bfd0a3156f371a1b988eb4c197535b03252fe", role: "Admin", name: "Ayesha Yesmin Moumita - Founder" },
+      { username: "driver1", password: "sha256$af2fba3a787ca9ae$84e1165798d13d102dd0b566cbb79c38510e64e80a340931bb54fcf23f2216e3", role: "Driver", name: "Rahim" },
+      { username: "student1", password: "sha256$8fb299ea6407f8c0$9b94879cc1743fac84bec0063b534a212962039a073cbea117326c389d62badd", role: "User", name: "Karim" },
     ],
     requests: [
       { requestId: "R101", binId: "B03", location: "S.S.H", priority: "HIGH", status: "Pending", requestedBy: "student1", assignedDriver: "" },

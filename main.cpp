@@ -365,11 +365,11 @@ void seedLocations()
 
 void seedUsers()
 {
-      userList.addUser("admin",wastexStoredPassword("admin123"),"Admin","System Administrator");
-      userList.addUser("Mahi",wastexStoredPassword("12411030"),"Admin","Rahat Hasan Mahi - Founder");
-      userList.addUser("Ayesha",wastexStoredPassword("101104mm"),"Admin","Ayesha Yesmin Moumita - Founder");
-      userList.addUser("driver1",wastexStoredPassword("drive123"),"Driver","Rahim");
-      userList.addUser("student1",wastexStoredPassword("pass123"),"User","Karim");
+      userList.addUser("admin","sha256$7e3d07f439d69e9c$99294e446ff3eebd0253159a2f2dc71b4747e673874653a73d5354c6162df12d","Admin","System Administrator");
+      userList.addUser("Mahi","sha256$8b90b7fe568c7563$edac346de51e15949ab22f1989ffde91ec5a33bf9a4c420147630aa560889398","Admin","Rahat Hasan Mahi - Founder");
+      userList.addUser("Ayesha","sha256$c62e12920bf6c9fc$f681ee8cfe24b89edec8aec9f22bfd0a3156f371a1b988eb4c197535b03252fe","Admin","Ayesha Yesmin Moumita - Founder");
+      userList.addUser("driver1","sha256$af2fba3a787ca9ae$84e1165798d13d102dd0b566cbb79c38510e64e80a340931bb54fcf23f2216e3","Driver","Rahim");
+      userList.addUser("student1","sha256$8fb299ea6407f8c0$9b94879cc1743fac84bec0063b534a212962039a073cbea117326c389d62badd","User","Karim");
 }
 
 void seedRequests()
