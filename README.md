@@ -30,6 +30,8 @@ The campus is modelled as 15 locations joined by 29 roads, with distances in kil
 
 https://kuet-wastex.onrender.com/
 
+There is also a [project page](https://rhmahi.github.io/KUET-WasteX/) that loads right away. Its files are in `docs/`.
+
 Demo logins for the User and Driver roles are on the sign-in card, under "Demo accounts". You can also create your own User account.
 
 The site runs on Render's free plan. If nobody has opened it for 15 minutes it goes to sleep, and the next visit takes about a minute to load. Anything you change there is wiped when the server restarts.
@@ -225,6 +227,7 @@ Makefile, *.bat             build and run scripts
 webui/server.js             HTTP server and JSON API
 webui/data.js               data file access and the algorithms in JavaScript
 webui/public/               the web page: HTML, CSS and JavaScript
+docs/                       project page for GitHub Pages
 webui/mapdata/              campus roads, buildings and locations from OpenStreetMap
 WasteX_Report_Screenshots_* screenshots used above
 ```

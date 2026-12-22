@@ -1,0 +1,56 @@
+:root{
+  --bg:#F8FAFC;--surface:#FFF;--border:#E2E8F0;--text:#0F172A;--muted:#526077;
+  --green:#15803D;--green-strong:#166534;--green-soft:#EAF5EE;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--text);line-height:1.6;font-size:17px;
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+.wrap{max-width:1080px;margin-inline:auto;padding:0 24px}
+img{max-width:100%;height:auto;display:block}
+main img{border:1px solid var(--border);border-radius:12px}
+a{color:var(--green-strong)}
+a:focus-visible{outline:3px solid var(--green);outline-offset:3px;border-radius:4px}
+p{margin:0 0 16px;max-width:62ch}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.1;letter-spacing:-.025em;margin:0 0 18px;max-width:20ch;text-wrap:balance}
+h2{font-size:28px;line-height:1.2;letter-spacing:-.015em;margin:0 0 14px}
+
+.bar{background:var(--surface);border-bottom:1px solid var(--border)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;min-height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--text);text-decoration:none}
+
+.intro{padding-top:56px}
+.lede{font-size:20px;color:var(--muted)}
+.button{
+  display:inline-block;background:var(--green);color:#FFF;font-weight:600;
+  text-decoration:none;padding:13px 22px;border-radius:9px;
+}
+.button:hover{background:var(--green-strong)}
+.note,figcaption{font-size:15px;color:var(--muted)}
+figure{margin:36px 0 0}
+figcaption{margin-top:10px}
+
+main>section+section{margin-top:88px}
+.pair{display:grid;grid-template-columns:5fr 6fr;gap:48px;align-items:center}
+.pair.flip>div{order:2}
+.pair.flip{grid-template-columns:6fr 5fr}
+.formula{
+  background:var(--green-soft);color:var(--green-strong);font-weight:600;
+  padding:12px 16px;border-radius:9px;width:fit-content;
+}
+.roles{margin:0;border-top:1px solid var(--border)}
+.roles div{display:grid;grid-template-columns:140px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--border)}
+.roles dt{font-weight:700}
+.roles dd{margin:0}
+
+footer.wrap{margin-top:88px;padding-top:24px;padding-bottom:32px;border-top:1px solid var(--border);font-size:15px;color:var(--muted)}
+footer p{margin-bottom:4px}
+
+@media (max-width:760px){
+  .intro{padding-top:36px}
+  main>section+section{margin-top:60px}
+  .pair,.pair.flip{grid-template-columns:1fr;gap:24px}
+  .pair.flip>div{order:0}
+  .roles div{grid-template-columns:1fr;gap:2px}
+}
