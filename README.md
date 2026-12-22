@@ -11,7 +11,7 @@ A waste collection system for the KUET campus. It tracks how full each bin is, d
 ![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?logo=leaflet&logoColor=white)
 ![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-data-7EBC6F?logo=openstreetmap&logoColor=white)
 
-[Live demo](https://kuet-wastex.onrender.com/) · [Run it](#running-it) · [How it works](#how-it-works) · [Data structures](#data-structures-and-algorithms) · [Screenshots](#screenshots) · [Team](#team)
+[Live demo](https://kuet-wastex.onrender.com/) · [Run it](#running-it) · [How it works](#how-it-works) · [Data structures](#data-structures-and-algorithms) · [Screenshots](#screenshots) · [Team](#project-team)
 
 </div>
 
@@ -247,13 +247,24 @@ WasteX_Report_Screenshots_* screenshots used above
 - CSV or PDF export of the statistics
 - Scheduled pickups
 
-## Team
+## Project team
 
-<!-- Add team members here -->
+<div align="center">
 
-| Name | Student ID | GitHub |
-| --- | --- | --- |
-| | | |
+| | |
+| --- | --- |
+| <img src="Rahat%20Hasan%20Mahi.png" width="140" alt="Rahat Hasan Mahi"> | <img src="webui/public/founder-ayesha-yesmin.jpg" width="140" alt="Ayesha Yesmin Moumita"> |
+| **Rahat Hasan Mahi** | **Ayesha Yesmin Moumita** |
+| Student ID: 2407101 | Student ID: 2407104 |
+| B.Sc. Engineering in Computer Science and Engineering | B.Sc. Engineering in Computer Science and Engineering |
+| Khulna University of Engineering & Technology (KUET) | Khulna University of Engineering & Technology (KUET) |
+| Khulna, Bangladesh | Khulna, Bangladesh |
+| Email: mahi2407101@stud.kuet.ac.bd | Email: moumita2407104@stud.kuet.ac.bd |
+| GitHub: [@RHMahi](https://github.com/RHMahi) &nbsp;·&nbsp; [LinkedIn](https://bd.linkedin.com/in/rahat-hasan-mahi) | GitHub: [@ayeshaawoM](https://github.com/ayeshaawoM) &nbsp;·&nbsp; [LinkedIn](https://bd.linkedin.com/in/ayesha-yesmin-moumita-a3a37b397) |
+
+**Founder team. Developed together from the first line of code to the report.**
+
+</div>
 
 ## Credits
 
