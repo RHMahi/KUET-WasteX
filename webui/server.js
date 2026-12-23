@@ -4,6 +4,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
+const crypto = require("crypto");
 const D = require("./data.js");
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
@@ -90,6 +91,10 @@ function numberIn(v, min, max) {
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
+/* Same limits as the console app. */
+const MAX_RATE = 1000;
+const MAX_ROAD_KM = 1000;
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -145,16 +150,63 @@ function serveStatic(req, res, pathname) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Login sessions and access rules                                    */
+/* ------------------------------------------------------------------ */
+/* Kept in memory, so everyone signs in again after a restart. */
+const SESSION_MS = 12 * 60 * 60 * 1000;
+const sessions = new Map(); // token -> { username, expires }
+
+function startSession(username) {
+  const now = Date.now();
+  for (const [t, s] of sessions) if (s.expires <= now) sessions.delete(t);
+  const token = crypto.randomBytes(32).toString("hex");
+  sessions.set(token, { username, expires: now + SESSION_MS });
+  return token;
+}
+function endSessionsOf(username) {
+  for (const [t, s] of sessions) if (s.username === username) sessions.delete(t);
+}
+function tokenOf(req) {
+  const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers["authorization"] || "");
+  return m ? m[1] : "";
+}
+/* The account is read again on every call, so a deleted user loses access at once. */
+function signedInUser(req) {
+  const s = sessions.get(tokenOf(req));
+  if (!s || s.expires <= Date.now()) return null;
+  return D.load().users.find((x) => x.username === s.username) || null;
+}
+
+const EVERYONE = ["Admin", "Driver", "User"];
+/* Who may call an endpoint. A change that is not listed here is for admins only. */
+function rolesFor(method, p) {
+  if (method === "GET") {
+    if (["/api/users", "/api/overview/users", "/api/requests", "/api/requests/active"].includes(p)) return ["Admin"];
+    if (p === "/api/requests/by-user") return ["Admin", "User"];
+    if (p === "/api/requests/by-driver") return ["Admin", "Driver"];
+    return EVERYONE;
+  }
+  if (method === "POST") {
+    if (p === "/api/logout") return EVERYONE;
+    if (p === "/api/requests") return ["Admin", "User"];
+    if (p.startsWith("/api/bins/") && p.endsWith("/report-full")) return ["Admin", "User"];
+    if (["/api/collect", "/api/smart-collect", "/api/driver/position"].includes(p)) return ["Admin", "Driver"];
+  }
+  return ["Admin"];
+}
+
+/* ------------------------------------------------------------------ */
 /* Domain view helpers                                                */
 /* ------------------------------------------------------------------ */
 function binViewList(data) { return data.bins.map(D.decorateBin); }
 
-function statePayload(data) {
+function statePayload(data, me) {
   const profiles = loadProfiles();
+  const admin = me.role === "Admin";
   return {
     bins: binViewList(data),
-    users: data.users.map((u) => withProfile(u, profiles)),
-    requests: data.requests,
+    users: data.users.filter((u) => admin || u.username === me.username).map((u) => withProfile(u, profiles)),
+    requests: data.requests.filter((r) => admin || r.requestedBy === me.username || r.assignedDriver === me.username),
     history: data.history,
     roads: data.roads,
     queue: data.queue,
@@ -184,7 +236,7 @@ async function route(req, res) {
       const user = data.users.find((x) => x.username === text(b.username));
       if (!user || !D.verifyPassword(b.password || "", user.password)) return fail(res, "Invalid username or password.");
       if (b.role && user.role !== b.role) return fail(res, "This account is not a " + b.role + " account.");
-      return ok(res, { user: withProfile(user, loadProfiles()) });
+      return ok(res, { user: withProfile(user, loadProfiles()), token: startSession(user.username) });
     }
     if (p === "/api/signup" && method === "POST") {
       const b = await readBody(req);
@@ -206,9 +258,20 @@ async function route(req, res) {
       return ok(res, { message: "Account created. You can now sign in." });
     }
 
+    /* ---------------- Everything below needs a login ---------------- */
+    const me = signedInUser(req);
+    if (!me) return fail(res, "Please sign in.", 401);
+    if (!rolesFor(method, p).includes(me.role)) return fail(res, "Your account is not allowed to do this.", 403);
+    const isAdmin = me.role === "Admin";
+
+    if (p === "/api/logout" && method === "POST") {
+      sessions.delete(tokenOf(req));
+      return ok(res);
+    }
+
     /* ---------------- State ---------------- */
     if (p === "/api/state" && method === "GET") {
-      return ok(res, statePayload(D.load()));
+      return ok(res, statePayload(D.load(), me));
     }
 
     /* ---------------- Bins ---------------- */
@@ -222,9 +285,9 @@ async function route(req, res) {
       if (!b.id) return fail(res, "Bin ID is required.");
       if (data.bins.some((x) => x.id === b.id)) return fail(res, "A bin with this ID already exists.");
       const fill = numberIn(b.fill === undefined ? 0 : b.fill, 0, 100);
-      const rate = numberIn(b.rate === undefined ? 0 : b.rate, 0, Infinity);
+      const rate = numberIn(b.rate === undefined ? 0 : b.rate, 0, MAX_RATE);
       if (fill === null) return fail(res, "Fill level must be between 0 and 100.");
-      if (rate === null) return fail(res, "Fill rate must be 0 or more.");
+      if (rate === null) return fail(res, "Fill rate must be between 0 and " + MAX_RATE + ".");
       const known = D.NODE_ORDER.includes(b.location);
       data.bins.push({ id: b.id, location: text(b.location) || "Unknown", fill, rate });
       D.save(data);
@@ -237,9 +300,9 @@ async function route(req, res) {
       const bin = data.bins.find((x) => x.id === id);
       if (!bin) return fail(res, "Bin not found.");
       const fill = numberIn(b.fill === undefined ? bin.fill : b.fill, 0, 100);
-      const rate = numberIn(b.rate === undefined ? bin.rate : b.rate, 0, Infinity);
+      const rate = b.rate === undefined ? bin.rate : numberIn(b.rate, 0, MAX_RATE);
       if (fill === null) return fail(res, "Fill level must be between 0 and 100.");
-      if (rate === null) return fail(res, "Fill rate must be 0 or more.");
+      if (rate === null) return fail(res, "Fill rate must be between 0 and " + MAX_RATE + ".");
       bin.fill = fill;
       bin.rate = rate;
       D.updateStatus(bin); D.calcPriority(bin);
@@ -275,7 +338,7 @@ async function route(req, res) {
       if (!bin) return fail(res, "Bin not found.");
       bin.fill = 100; D.updateStatus(bin); D.calcPriority(bin);
       let request = null;
-      if (b.createRequest) request = makeRequest(data, id, b.username || "unknown");
+      if (b.createRequest) request = makeRequest(data, id, me.username);
       D.save(data);
       return ok(res, { message: "Bin " + id + " reported as FULL. Location: " + bin.location, request, bins: binViewList(data) });
     }
@@ -315,6 +378,7 @@ async function route(req, res) {
       if (idx === -1) return fail(res, "User not found.");
       data.users.splice(idx, 1);
       D.save(data);
+      endSessionsOf(username);
       const profiles = loadProfiles();
       if (profiles[username]) { delete profiles[username]; saveProfiles(profiles); }
       return ok(res, { message: "User " + username + " deleted." });
@@ -332,7 +396,7 @@ async function route(req, res) {
       const b = await readBody(req);
       const data = D.load();
       if (!data.bins.some((x) => x.id === b.binId)) return fail(res, "Bin not found.");
-      const request = makeRequest(data, b.binId, b.username || "unknown");
+      const request = makeRequest(data, b.binId, isAdmin && b.username ? b.username : me.username);
       D.save(data);
       return ok(res, { request, message: "Request " + request.requestId + " created successfully." });
     }
@@ -362,18 +426,18 @@ async function route(req, res) {
     }
     if (p === "/api/requests/by-user" && method === "GET") {
       const data = D.load();
-      const username = q.get("username");
+      const username = isAdmin ? q.get("username") : me.username;
       return ok(res, { requests: data.requests.filter((r) => r.requestedBy === username) });
     }
     if (p === "/api/requests/by-driver" && method === "GET") {
       const data = D.load();
-      const username = q.get("username");
+      const username = isAdmin ? q.get("username") : me.username;
       return ok(res, { requests: data.requests.filter((r) => r.assignedDriver === username && (r.status === "Assigned" || r.status === "Pending")) });
     }
     if (p === "/api/requests/track" && method === "GET") {
       const data = D.load();
       const key = q.get("key");
-      const username = q.get("username");
+      const username = me.username;
       let r = D.findRequest(data, key);
       if (!r || (r.requestedBy !== username && username !== "admin")) r = D.findRequestByBin(data, key);
       if (!r) return fail(res, "No request found for " + key + ".");
@@ -415,8 +479,8 @@ async function route(req, res) {
       if (b.from === b.to) return fail(res, "A location cannot connect to itself.");
       const dup = data.roads.some((r) => (r.from === b.from && r.to === b.to) || (r.from === b.to && r.to === b.from));
       if (dup) return fail(res, "Road already exists between " + b.from + " and " + b.to + ".");
-      const weight = numberIn(b.weight, 0.01, Infinity);
-      if (weight === null) return fail(res, "Road distance must be at least 0.01 km.");
+      const weight = numberIn(b.weight, 0.01, MAX_ROAD_KM);
+      if (weight === null) return fail(res, "Road distance must be between 0.01 and " + MAX_ROAD_KM + " km.");
       data.roads.push({ from: b.from, to: b.to, weight });
       D.save(data);
       return ok(res, { message: "Road added successfully.", roads: data.roads });
@@ -544,7 +608,7 @@ async function route(req, res) {
       const location = bin.location;
       const existing = D.findActiveRequestByBin(data, bin.id);
       const requestId = existing ? existing.requestId : "--";
-      const driverName = (data.users.find((u) => u.username === b.driver) || {}).name || b.driver || "driver";
+      const driverName = me.name || me.username;
       data.driverLocation = location;
       bin.fill = 0; D.updateStatus(bin); D.calcPriority(bin);
       data.history.unshift({ binId: bin.id, location, description: "Collected by driver " + driverName });
@@ -559,7 +623,7 @@ async function route(req, res) {
     if (p === "/api/smart-collect" && method === "POST") {
       const b = await readBody(req);
       const data = D.load();
-      const result = D.smartCollect(data, b.start, b.driver);
+      const result = D.smartCollect(data, b.start, me.username);
       if (result.error) return fail(res, result.error);
       return ok(res, { steps: result.steps, summary: result.summary, bins: binViewList(data), history: data.history });
     }

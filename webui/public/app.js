@@ -8,13 +8,21 @@ const $$ = (sel, root = document) => Array.from((root || document).querySelector
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 async function api(path, method = "GET", body) {
+  const token = SESSION ? SESSION.token : null;
+  const headers = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (token) headers["Authorization"] = "Bearer " + token;
   const res = await fetch(path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   let data;
   try { data = await res.json(); } catch (e) { data = { ok: false, error: "Bad server response" }; }
+  if (res.status === 401 && SESSION && SESSION.token === token) {
+    signOut();
+    setFieldError("loginError", "Your session has ended. Please sign in again.");
+  }
   if (!data.ok) throw new Error(data.error || "Request failed");
   return data;
 }
@@ -236,7 +244,7 @@ function wireLogin() {
     wxPending = true;
     try {
       const r = await api("/api/login", "POST", { username, password, role });
-      await enterApp(r.user, 4000);
+      await enterApp(Object.assign({}, r.user, { token: r.token }), 4000);
       toast("Welcome, " + r.user.name + "!");
     } catch (err) {
       const msg = /invalid username or password/i.test(err.message)
@@ -286,6 +294,7 @@ async function enterApp(user, wxDelay) {
   SESSION = user;
   sessionStorage.setItem("wx_session", JSON.stringify(user));
   try { LOCS = (await api("/api/state")).locations; } catch (e) { LOCS = []; }
+  if (!SESSION) return;
   $("#loginView").classList.add("hidden");
   if (wxDelay) await wxShowLoader(wxDelay);
   $("#appView").classList.remove("hidden");
@@ -344,11 +353,15 @@ function startClock() {
 }
 
 $("#refreshBtn").addEventListener("click", () => { if (REFRESH) REFRESH(); toast("Refreshed", "info"); });
-$("#logoutBtn").addEventListener("click", () => {
+function signOut() {
   SESSION = null; sessionStorage.removeItem("wx_session");
   destroyLiveMap();
   $("#loginPass").value = "";
   $("#appView").classList.add("hidden"); $("#loginView").classList.remove("hidden");
+}
+$("#logoutBtn").addEventListener("click", () => {
+  api("/api/logout", "POST").catch(() => { /* the local sign out is enough */ });
+  signOut();
 });
 
 /* ================================================================== */
