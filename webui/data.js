@@ -93,9 +93,9 @@ function defaultData() {
       { id: "B15", location: "Guest House", fill: 20, rate: 0.8 },
     ],
     users: [
-      { username: "admin", password: "sha256$7e3d07f439d69e9c$99294e446ff3eebd0253159a2f2dc71b4747e673874653a73d5354c6162df12d", role: "Admin", name: "System Administrator" },
-      { username: "Mahi", password: "sha256$8b90b7fe568c7563$edac346de51e15949ab22f1989ffde91ec5a33bf9a4c420147630aa560889398", role: "Admin", name: "Rahat Hasan Mahi - Founder" },
-      { username: "Ayesha", password: "sha256$c62e12920bf6c9fc$f681ee8cfe24b89edec8aec9f22bfd0a3156f371a1b988eb4c197535b03252fe", role: "Admin", name: "Ayesha Yesmin Moumita - Founder" },
+      { username: "admin", password: "sha256$32ee763b17474197$c375fb5972dfb360a1e53a89b15f151094f479c039027ac0cd94e63e2bb29ff0", role: "Admin", name: "System Administrator" },
+      { username: "Mahi", password: "sha256$c40ed06d19d7a14b$746a6227b24076d8a7c31b8b9ba59a252da25a7312ad309aaeb2c8e8cc57fb70", role: "Admin", name: "Rahat Hasan Mahi - Founder" },
+      { username: "Ayesha", password: "sha256$be6889848dc5f533$6214fe22aff1d49447ef233f9fcaa2824cb2556bfe7bdf8551f3ee8f449ae6fd", role: "Admin", name: "Ayesha Yesmin Moumita - Founder" },
       { username: "driver1", password: "sha256$af2fba3a787ca9ae$84e1165798d13d102dd0b566cbb79c38510e64e80a340931bb54fcf23f2216e3", role: "Driver", name: "Rahim" },
       { username: "student1", password: "sha256$8fb299ea6407f8c0$9b94879cc1743fac84bec0063b534a212962039a073cbea117326c389d62badd", role: "User", name: "Karim" },
     ],
