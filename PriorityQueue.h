@@ -93,7 +93,7 @@ public:
         for(int i=0;i<count;i++)
         {
             char buffer[50];
-            sprintf(buffer,"%.0f",data[i].fill);
+            snprintf(buffer,sizeof(buffer),"%.0f",data[i].fill);
             cout<<"("<<data[i].id<<","<<buffer<<") ";
         }
         cout<<endl;
@@ -111,7 +111,7 @@ public:
         while(!copy.isEmpty())
         {
             Bin b=copy.pop();
-            sprintf(buffer,"%.1f",b.priority);
+            snprintf(buffer,sizeof(buffer),"%.1f",b.priority);
             int filled=(int)b.fill;
             cout<<left<<setw(4)<<rank<<setw(6)<<b.id<<setw(18)<<b.location
                 <<setw(9)<<(to_string(filled)+"%")<<right<<setw(9)<<buffer<<endl;

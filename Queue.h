@@ -3,16 +3,17 @@
 
 #include<iostream>
 #include<string>
+#include<vector>
 #include"UI.h"
 using namespace std;
 
 class Queue{
 public:
-    string data[100];
+    vector<string> data;
     int frontIndex;
     int rearIndex;
     int count;
-    Queue()
+    Queue() : data(100)
     {
         frontIndex=0;
         rearIndex=-1;
@@ -24,16 +25,23 @@ public:
     }
     bool isFull()
     {
-        return count==100;
+        return count==(int)data.size();
+    }
+    // Doubles the space and puts the front back at index 0.
+    void grow()
+    {
+        vector<string> bigger(data.size()*2);
+        for(int i=0;i<count;i++)
+            bigger[i]=data[(frontIndex+i)%(int)data.size()];
+        data=bigger;
+        frontIndex=0;
+        rearIndex=count-1;
     }
     void enqueue(string value)
     {
         if(isFull())
-        {
-            PrintError("Queue is full.");
-            return ;
-        }
-        rearIndex=(rearIndex+1)%100;
+            grow();
+        rearIndex=(rearIndex+1)%(int)data.size();
         data[rearIndex]=value;
         count++;
     }
@@ -42,7 +50,7 @@ public:
         if(isEmpty())
             return "";
         string value=data[frontIndex];
-        frontIndex=(frontIndex+1)%100;
+        frontIndex=(frontIndex+1)%(int)data.size();
         count--;
         return value;
     }
@@ -61,7 +69,7 @@ public:
             return ;
         }
         for(int i=0;i<count;i++)
-            cout<<data[(frontIndex+i)%100]<<" ";
+            cout<<data[(frontIndex+i)%(int)data.size()]<<" ";
         cout<<endl;
     }
 };

@@ -113,11 +113,24 @@ public:
         }
         return line;
     }
-    static bool save(AppData& data)
+    // The whole file as text, with Windows line ends turned into "\n".
+    static bool readText(string& text)
     {
-        ofstream out(filePath().c_str());
-        if(!out)
+        ifstream in(filePath().c_str(),ios::binary);
+        if(!in)
             return false;
+        text="";
+        char c;
+        while(in.get(c))
+        {
+            if(c!='\r')
+                text+=c;
+        }
+        return true;
+    }
+    static bool save(AppData& data,string& written)
+    {
+        ostringstream out;
         out<<"WASTEX_DATA_V1\n";
         out<<"NEXTID|"<<data.nextRequestId<<"\n";
         out<<"LOCATION|"<<clean(data.driverLocation)<<"\n";
@@ -180,8 +193,17 @@ public:
         out<<"QCOUNT|"<<data.queue.size()<<"\n";
         for(int i=0;i<(int)data.queue.size();i++)
             out<<clean(data.queue[i].binId)<<"\n";
-        out.close();
-        return !out.fail();
+        written=out.str();
+        // Write to a second file first, so a crash cannot leave the real one empty.
+        string temp=filePath()+".tmp";
+        ofstream file(temp.c_str());
+        if(!file)
+            return false;
+        file<<written;
+        file.close();
+        if(file.fail())
+            return false;
+        return MoveFileExA(temp.c_str(),filePath().c_str(),MOVEFILE_REPLACE_EXISTING)!=0;
     }
     static bool load(AppData& data)
     {
@@ -239,7 +261,7 @@ private:
     static string FormatValue(double value)
     {
         char buffer[50];
-        sprintf(buffer,"%.2f",value);
+        snprintf(buffer,sizeof(buffer),"%.2f",value);
         return string(buffer);
     }
     static vector<string> split(string line)

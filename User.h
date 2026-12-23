@@ -3,6 +3,7 @@
 
 #include<iostream>
 #include<string>
+#include<vector>
 #include"UI.h"
 #include"sha256.h"
 using namespace std;
@@ -31,7 +32,7 @@ public:
 
 class UserList{
 public:
-    User users[100];
+    vector<User> users;
     int count;
     UserList()
     {
@@ -48,15 +49,14 @@ public:
     }
     void clear()
     {
+        users.clear();
         count=0;
     }
     bool addUser(string u,string p,string role,string name)
     {
-        if(count>=100)
-            return false;
         if(findIndex(u)!=-1)
             return false;
-        users[count]=User(u,p,role,name);
+        users.push_back(User(u,p,role,name));
         count++;
         return true;
     }
@@ -65,8 +65,7 @@ public:
         int index=findIndex(username);
         if(index==-1)
             return false;
-        for(int i=index;i<count-1;i++)
-            users[i]=users[i+1];
+        users.erase(users.begin()+index);
         count--;
         return true;
     }

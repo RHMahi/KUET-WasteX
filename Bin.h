@@ -51,7 +51,7 @@ public:
     string priorityText()
     {
         char buffer[50];
-        sprintf(buffer,"%.1f",priority);
+        snprintf(buffer,sizeof(buffer),"%.1f",priority);
         return string(buffer);
     }
     void display()
