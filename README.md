@@ -234,15 +234,15 @@ WasteX_Report_Screenshots_* screenshots used above
 
 ## Known limits
 
-- The web API does not check who is calling it. Sign-in only decides which screens you see, so don't put real data in it.
+- Login sessions live in the server's memory, so everyone has to sign in again after a restart. A session lasts 12 hours at most.
+- It is still a demo, so don't put real data in it.
 - The truck on the map is a simulation. No GPS device is connected.
 - OpenStreetMap only has 5 of our 15 locations by name (Administration, Cafeteria, A.E.H, K.A.H and R.H). An admin has to place the other 10 on the map before their bins and roads show up there.
-- The console app holds up to 100 bins and 100 accounts.
+- The console app shows up to 100 bins. Any extra ones stay in the data file.
 - Map tiles and Leaflet load from the internet, so the map needs a connection.
 
 ## What we want to add
 
-- Real login sessions on the API
 - Fill levels and truck position from actual sensors
 - CSV or PDF export of the statistics
 - Scheduled pickups
