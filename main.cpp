@@ -42,23 +42,25 @@ string wastexStoredPassword(string pw)
 string Format2(double value)
 {
     char buffer[50];
-    sprintf(buffer,"%.2f",value);
+    snprintf(buffer,sizeof(buffer),"%.2f",value);
     return string(buffer);
 }
 
 string Format1(double value)
 {
     char buffer[50];
-    sprintf(buffer,"%.1f",value);
+    snprintf(buffer,sizeof(buffer),"%.1f",value);
     return string(buffer);
 }
 
 string Format0(double value)
 {
     char buffer[50];
-    sprintf(buffer,"%.0f",value);
+    snprintf(buffer,sizeof(buffer),"%.0f",value);
     return string(buffer);
 }
+
+void reloadIfChanged();
 
 // Reads a full line, so a wrong key never leaves cin in a failed state.
 // Returns false only when the input is closed. Bad text gives choice -1.
@@ -67,6 +69,7 @@ bool readChoice(int& choice)
     string line;
     if(!getline(cin,line))
         return false;
+    reloadIfChanged();
     char*end=NULL;
     long value=strtol(line.c_str(),&end,10);
     bool empty=(end==line.c_str());
@@ -128,6 +131,10 @@ Graph graph;
 UserList userList;
 RequestList requestList;
 string driverLocation="Main Gate";
+// Bins past the first 100 cannot be shown here, but they stay in the file.
+vector<SavedBin> extraBins;
+// The data file as this program last read or wrote it.
+string lastFileText="";
 
 AppData collectData()
 {
@@ -143,6 +150,8 @@ AppData collectData()
         b.rate=bins[i].rate;
         data.bins.push_back(b);
     }
+    for(int i=0;i<(int)extraBins.size();i++)
+        data.bins.push_back(extraBins[i]);
     for(int i=0;i<userList.count;i++)
     {
         SavedUser u;
@@ -199,27 +208,68 @@ AppData collectData()
     return data;
 }
 
-void saveData()
+void restoreData(AppData& data);
+
+bool fileChanged(string& text)
 {
+    return DataStore::readText(text) && text!="" && text!=lastFileText;
+}
+
+// The web dashboard uses the same file, so pick up what it has saved.
+void reloadIfChanged()
+{
+    string text;
+    if(!fileChanged(text))
+        return ;
+    AppData data;
+    if(!DataStore::load(data))
+        return ;
+    restoreData(data);
+    lastFileText=text;
+}
+
+// Returns false when nothing was written.
+bool saveData()
+{
+    string text;
+    if(fileChanged(text))
+    {
+        AppData fresh;
+        if(DataStore::load(fresh))
+        {
+            restoreData(fresh);
+            lastFileText=text;
+            PrintError("The web dashboard changed the data just now, so your last change was not saved. Please do it again.");
+            return false;
+        }
+    }
     AppData data=collectData();
-    if(!DataStore::save(data))
+    if(!DataStore::save(data,text))
+    {
         PrintError("Could not write "+DATA_FILE_NAME+".");
+        return false;
+    }
+    lastFileText=text;
+    return true;
 }
 
 void restoreData(AppData& data)
 {
     binCount=0;
+    extraBins.clear();
     for(int i=0;i<(int)data.bins.size();i++)
     {
+        SavedBin&b=data.bins[i];
         if(binCount>=100)
         {
-            PrintError("Only the first 100 bins were loaded.");
-            break;
+            extraBins.push_back(b);
+            continue;
         }
-        SavedBin&b=data.bins[i];
         bins[binCount]=Bin(b.id,b.location,b.fill,b.rate);
         binCount++;
     }
+    if(!extraBins.empty())
+        PrintInfo("Only the first 100 bins are shown here. The others stay in "+DATA_FILE_NAME+".");
     userList.clear();
     for(int i=0;i<(int)data.users.size();i++)
     {
@@ -390,6 +440,7 @@ void startProgram()
     buildCampusGraph(graph);
     seedLocations();
     AppData saved;
+    DataStore::readText(lastFileText);
     if(DataStore::load(saved))
     {
         restoreData(saved);
@@ -407,7 +458,7 @@ void startProgram()
 
 void addBin()
 {
-    if(binCount>=100)
+    if(binCount>=100 || !extraBins.empty())
     {
         PrintError("Bin storage is full.");
         return ;
@@ -433,8 +484,8 @@ void addBin()
         return ;
     bins[binCount]=Bin(id,location,fill,rate);
     binCount++;
-    PrintSuccess("Bin "+id+" added successfully.");
-    saveData();
+    if(saveData())
+        PrintSuccess("Bin "+id+" added successfully.");
 }
 
 void deleteBin()
@@ -456,8 +507,8 @@ void deleteBin()
     for(int i=index;i<binCount-1;i++)
         bins[i]=bins[i+1];
     binCount--;
-    PrintSuccess("Bin "+id+" deleted successfully.");
-    saveData();
+    if(saveData())
+        PrintSuccess("Bin "+id+" deleted successfully.");
 }
 
 void updateBin()
@@ -481,8 +532,8 @@ void updateBin()
     bins[index].rate=rate;
     bins[index].updateStatus();
     bins[index].calculatePriority();
-    PrintSuccess("Bin "+id+" updated successfully.");
-    saveData();
+    if(saveData())
+        PrintSuccess("Bin "+id+" updated successfully.");
 }
 
 void displayBins()
@@ -582,8 +633,8 @@ void makeCollectionRequest(string binId,string username)
     requestQueue.enqueue(binId);
     PrintTitle("COLLECTION REQUEST");
     r.display();
-    PrintSuccess("Request "+r.requestId+" created successfully.");
-    saveData();
+    if(saveData())
+        PrintSuccess("Request "+r.requestId+" created successfully.");
 }
 
 void historyManagement()
@@ -619,8 +670,8 @@ void historyManagement()
             getline(cin,id);
             if(history.deleteRecord(id))
             {
-                PrintSuccess("Record deleted.");
-                saveData();
+                if(saveData())
+                    PrintSuccess("Record deleted.");
             }
             else
                 PrintError("Record not found.");
@@ -964,8 +1015,8 @@ void assignDriverMenu()
         return ;
     }
     requestList.assignDriver(requestId,driver);
-    PrintSuccess("Driver "+driver+" assigned to request "+requestId+".");
-    saveData();
+    if(saveData())
+        PrintSuccess("Driver "+driver+" assigned to request "+requestId+".");
 }
 
 // Another open request for the same bin keeps its own place in the queue.
@@ -999,8 +1050,8 @@ void cancelRequestMenu()
     if(requestList.cancelRequest(requestId))
     {
         removeOneFromRequestQueue(req->binId);
-        PrintSuccess("Request "+requestId+" cancelled.");
-        saveData();
+        if(saveData())
+            PrintSuccess("Request "+requestId+" cancelled.");
     }
     else
         PrintError("Request not found.");
@@ -1024,8 +1075,8 @@ void addAccount(string role)
     getline(cin,name);
     if(userList.addUser(username,wastexStoredPassword(password),role,name))
     {
-        PrintSuccess(role+" "+username+" added successfully.");
-        saveData();
+        if(saveData())
+            PrintSuccess(role+" "+username+" added successfully.");
     }
     else
         PrintError("Could not add account (storage full).");
@@ -1070,8 +1121,8 @@ void manageUsers()
                 PrintError("Founder accounts cannot be deleted from the admin list.");
             else if(userList.deleteUser(username))
             {
-                PrintSuccess("User "+username+" deleted.");
-                saveData();
+                if(saveData())
+                    PrintSuccess("User "+username+" deleted.");
             }
             else
                 PrintError("User not found.");
@@ -1189,7 +1240,8 @@ void reportFullBin(string username)
     bins[index].fill=100;
     bins[index].updateStatus();
     bins[index].calculatePriority();
-    saveData();
+    if(!saveData())
+        return ;
     PrintSuccess("Bin "+id+" reported as FULL. Location: "+bins[index].location);
     cout<<"Create collection request now?\n";
     cout<<"1. Yes\n";
@@ -1395,7 +1447,8 @@ void collectBin(string driver)
     history.addRecord(binId,location,"Collected by driver "+userList.displayName(driver));
     requestList.completeByBin(binId);
     removeFromRequestQueue(binId);
-    saveData();
+    if(!saveData())
+        return ;
     printComplete(binId,location,previousFill,userList.displayName(driver),requestId);
 }
 
@@ -1668,8 +1721,8 @@ void signUpUser()
     getline(cin,name);
     if(userList.addUser(username,wastexStoredPassword(password),"User",name))
     {
-        PrintSuccess("Account created. You can now sign in.");
-        saveData();
+        if(saveData())
+            PrintSuccess("Account created. You can now sign in.");
     }
     else
         PrintError("Could not create account.");
